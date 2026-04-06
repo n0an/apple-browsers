@@ -4969,12 +4969,12 @@ extension MainViewController {
         let theme = ThemeManager.shared.currentTheme
 
         if appSettings.currentAddressBarPosition == .bottom {
-            viewCoordinator.statusBackground.backgroundColor = theme.backgroundColor
+            viewCoordinator.statusBackground.backgroundColor = .clear // theme.backgroundColor
         } else {
             if AppWidthObserver.shared.isPad && traitCollection.horizontalSizeClass == .regular {
-                viewCoordinator.statusBackground.backgroundColor = theme.tabsBarBackgroundColor
+                viewCoordinator.statusBackground.backgroundColor = .clear // theme.tabsBarBackgroundColor
             } else {
-                viewCoordinator.statusBackground.backgroundColor = theme.omniBarBackgroundColor
+                viewCoordinator.statusBackground.backgroundColor = .clear // theme.omniBarBackgroundColor
             }
         }
     }

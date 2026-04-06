@@ -387,7 +387,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     private(set) var trailingButtonsContainer = UIStackView()
 
     private let searchAreaView = DefaultOmniBarSearchView()
-    private let searchAreaContainerView = CompositeShadowView.defaultShadowView()
+    private let searchAreaContainerView = UIView() // CompositeShadowView.defaultShadowView()
 
     /// Spans to available width of the omni bar and allows the input field to center horizontally
     private let searchAreaAlignmentView = UIView()
@@ -570,7 +570,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        backgroundColor = UIColor(designSystemColor: .background)
+        // backgroundColor = UIColor(designSystemColor: .background)
+        backgroundColor = .clear
 
         searchAreaAlignmentView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         searchAreaAlignmentView.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -704,11 +705,11 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func updateShadows() {
-        if isActiveState {
-            searchAreaContainerView.applyActiveShadow()
-        } else {
-            searchAreaContainerView.applyDefaultShadow()
-        }
+//        if isActiveState {
+//            searchAreaContainerView.applyActiveShadow()
+//        } else {
+//            searchAreaContainerView.applyDefaultShadow()
+//        }
     }
 
     private func setUpAccessibility() {
@@ -1133,7 +1134,7 @@ extension DefaultOmniBarView {
         onSearchAreaExpandedStateChanged?(isSearchAreaExpanded)
 
         guard animated else {
-            searchAreaContainerView.applyShadowOpacityMultiplier(1)
+//            searchAreaContainerView.applyShadowOpacityMultiplier(1)
             aiChatSendButton.alpha = isSearchAreaExpanded ? 1 : 0
             if !isSearchAreaExpanded {
                 aiChatSendButton.isHidden = true
@@ -1150,7 +1151,7 @@ extension DefaultOmniBarView {
         layoutIfNeeded()
 
         if isSearchAreaExpanded {
-            searchAreaContainerView.applyShadowOpacityMultiplier(0)
+//            searchAreaContainerView.applyShadowOpacityMultiplier(0)
             applyExpansionClipping()
         }
 
@@ -1158,22 +1159,22 @@ extension DefaultOmniBarView {
 
         UIView.animate(withDuration: Metrics.expansionAnimationDuration, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) {
             if self.isSearchAreaExpanded {
-                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
+//                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
                 self.aiChatSendButton.alpha = 1
             } else {
-                self.searchAreaContainerView.applyShadowOpacityMultiplier(0)
+//                self.searchAreaContainerView.applyShadowOpacityMultiplier(0)
                 self.aiChatSendButton.alpha = 0
             }
             self.layoutIfNeeded()
         } completion: { _ in
             if !self.isSearchAreaExpanded {
                 self.applyExpansionClipping()
-                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
+//                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
                 self.aiChatSendButton.isHidden = true
                 self.onCollapseAnimationCompleted?()
                 self.onCollapseAnimationCompleted = nil
             } else {
-                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
+//                self.searchAreaContainerView.applyShadowOpacityMultiplier(1)
             }
             if self.isSearchAreaExpanded {
                 self.aiChatTextView.becomeFirstResponder()

@@ -255,9 +255,17 @@ extension MainViewFactory {
         superview.addSubview(coordinator.contentContainer)
     }
 
-    final class StatusBackgroundView: UIView { }
+    final class StatusBackgroundView: UIVisualEffectView { }
     private func createStatusBackground() {
-        coordinator.statusBackground = StatusBackgroundView()
+        if #available(iOS 26, *) {
+            let effect = UIGlassEffect(style: .regular)
+            let view = StatusBackgroundView(effect: effect)
+            coordinator.statusBackground = view
+        } else {
+            let effect = UIBlurEffect(style: .systemThinMaterial)
+            let view = StatusBackgroundView(effect: effect)
+            coordinator.statusBackground = view
+        }
         superview.addSubview(coordinator.statusBackground)
     }
 
@@ -414,7 +422,8 @@ extension MainViewFactory {
             statusBackground.constrainView(superview, by: .width),
             statusBackground.constrainView(superview, by: .centerX),
             statusBackground.constrainView(superview, by: .top),
-            coordinator.constraints.statusBackgroundToNavigationBarContainerBottom,
+            statusBackground.bottomAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor)
+            // coordinator.constraints.statusBackgroundToNavigationBarContainerBottom,
         ])
     }
 

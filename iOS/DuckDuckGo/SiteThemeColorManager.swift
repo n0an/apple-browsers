@@ -145,9 +145,9 @@ final class SiteThemeColorManager {
 
         if !viewCoordinator.isNavigationChromeHidden {
             if AppWidthObserver.shared.isPad && viewCoordinator.parentController?.traitCollection.horizontalSizeClass == .regular {
-                viewCoordinator.statusBackground.backgroundColor = themeManager.currentTheme.tabsBarBackgroundColor
+                viewCoordinator.statusBackground.backgroundColor = .clear // themeManager.currentTheme.tabsBarBackgroundColor
             } else {
-                viewCoordinator.statusBackground.backgroundColor = newColor
+                viewCoordinator.statusBackground.backgroundColor = .clear // newColor
             }
         }
         tabViewController?.pullToRefreshViewAdapter?.backgroundColor = newColor
