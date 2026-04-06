@@ -23,9 +23,13 @@ import UIKit
 final class BrowserToolbarView: UIView {
 
     static let extendedHitWidth: CGFloat = 45
-    private static let horizontalEdgePadding: CGFloat = 12
-    private static let cornerRadius: CGFloat = 18
-    private static let barOuterInsets = UIEdgeInsets(top: 0, left: 32, bottom: 0, right: 32)
+    static let buttonsHeight: CGFloat = 56
+    static let omnibarHorizontalInset: CGFloat = -8
+    private static let horizontalEdgePadding: CGFloat = 8
+    private static let cornerRadius: CGFloat = 32
+    private static let barOuterInsets = UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 24)
+    private static let verticalContentPadding: CGFloat = 2
+    private static let omnibarToButtonsSpacing: CGFloat = 2
 
     private let materialBackgroundView: UIVisualEffectView = {
         if #available(iOS 26.0, *) {
@@ -51,24 +55,50 @@ final class BrowserToolbarView: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
     }()
+    
+    private let contentStack: UIStackView = {
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.distribution = .fill
+        stack.spacing = omnibarToButtonsSpacing
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        return stack
+    }()
+
+    private let omnibarContainer: UIView = {
+        let view = UIView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+    }()
+    
+    private lazy var omnibarHeightConstraint = omnibarContainer.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var buttonsHeightConstraint = materialBackgroundView.heightAnchor.constraint(equalToConstant: Self.buttonsHeight)
+    private weak var hostedOmnibarView: UIView?
+    
+    private var hasEmbeddedOmnibar: Bool {
+        omnibarHeightConstraint.constant > 0
+    }
+
+    static func totalHeight(withOmnibarHeight omnibarHeight: CGFloat) -> CGFloat {
+        guard omnibarHeight > 0 else {
+            return buttonsHeight
+        }
+        return (verticalContentPadding * 2) + buttonsHeight + omnibarHeight + omnibarToButtonsSpacing
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
 
         addSubview(materialBackgroundView)
-        materialBackgroundView.contentView.addSubview(buttonStack)
+        materialBackgroundView.contentView.addSubview(contentStack)
+        contentStack.addArrangedSubview(omnibarContainer)
+        contentStack.addArrangedSubview(buttonStack)
 
         materialBackgroundView.clipsToBounds = false
 
-        if #available(iOS 26, *) {
-            materialBackgroundView.cornerConfiguration =
-                // .corners(radius: UICornerRadius.containerConcentric(minimum: Self.cornerRadius))
-                .capsule()
-        } else {
-            materialBackgroundView.contentView.layer.cornerRadius = Self.cornerRadius
-            materialBackgroundView.contentView.layer.cornerCurve = .continuous
-        }
+        materialBackgroundView.contentView.layer.cornerCurve = .continuous
 
         materialBackgroundView.contentView.clipsToBounds = true
         materialBackgroundView.layer.shadowColor = UIColor.black.cgColor
@@ -81,10 +111,15 @@ final class BrowserToolbarView: UIView {
             materialBackgroundView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.barOuterInsets.right),
             materialBackgroundView.topAnchor.constraint(equalTo: topAnchor, constant: Self.barOuterInsets.top),
             materialBackgroundView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.barOuterInsets.bottom),
-            buttonStack.leadingAnchor.constraint(equalTo: materialBackgroundView.contentView.leadingAnchor),
-            buttonStack.trailingAnchor.constraint(equalTo: materialBackgroundView.contentView.trailingAnchor),
-            buttonStack.centerYAnchor.constraint(equalTo: materialBackgroundView.contentView.centerYAnchor),
+            buttonsHeightConstraint,
+            contentStack.leadingAnchor.constraint(equalTo: materialBackgroundView.contentView.leadingAnchor, constant: Self.horizontalEdgePadding),
+            contentStack.trailingAnchor.constraint(equalTo: materialBackgroundView.contentView.trailingAnchor, constant: -Self.horizontalEdgePadding),
+            contentStack.topAnchor.constraint(equalTo: materialBackgroundView.contentView.topAnchor, constant: Self.verticalContentPadding),
+            contentStack.bottomAnchor.constraint(equalTo: materialBackgroundView.contentView.bottomAnchor, constant: -Self.verticalContentPadding),
+            omnibarHeightConstraint,
         ])
+        
+        updateCornerStyle()
     }
 
     required init?(coder: NSCoder) {
@@ -102,6 +137,48 @@ final class BrowserToolbarView: UIView {
         }
         for view in views {
             buttonStack.addArrangedSubview(view)
+        }
+    }
+    
+    func setOmnibarView(_ view: UIView?, height: CGFloat) {
+        hostedOmnibarView?.removeFromSuperview()
+        hostedOmnibarView = nil
+        
+        guard let view else {
+            omnibarHeightConstraint.constant = 0
+            updateCornerStyle()
+            return
+        }
+        
+        omnibarHeightConstraint.constant = height
+        view.translatesAutoresizingMaskIntoConstraints = false
+        omnibarContainer.addSubview(view)
+        hostedOmnibarView = view
+        
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: omnibarContainer.leadingAnchor, constant: Self.omnibarHorizontalInset),
+            view.trailingAnchor.constraint(equalTo: omnibarContainer.trailingAnchor, constant: -Self.omnibarHorizontalInset),
+            view.topAnchor.constraint(equalTo: omnibarContainer.topAnchor),
+            view.bottomAnchor.constraint(equalTo: omnibarContainer.bottomAnchor),
+        ])
+        
+        updateCornerStyle()
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateCornerStyle()
+    }
+
+    private func updateCornerStyle() {
+        if #available(iOS 26, *) {
+            materialBackgroundView.cornerConfiguration = hasEmbeddedOmnibar
+            ? .corners(radius: UICornerRadius.containerConcentric(minimum: Self.cornerRadius))
+                : .capsule()
+        } else {
+            materialBackgroundView.contentView.layer.cornerRadius = hasEmbeddedOmnibar
+                ? Self.cornerRadius
+                : materialBackgroundView.contentView.bounds.height / 2
         }
     }
 

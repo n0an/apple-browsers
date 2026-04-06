@@ -57,6 +57,7 @@ class MainViewCoordinator {
     private var omnibarStatusBackgroundColor: UIColor?
     private(set) var isNavigationChromeHidden = false
     private var isNavBarContainerBottomKeyboardBased = false
+    private(set) var isOmnibarInToolbar = false
 
     var isNavigationBarContainerBottomKeyboardBased: Bool {
         isNavBarContainerBottomKeyboardBased
@@ -87,6 +88,7 @@ class MainViewCoordinator {
         var navigationBarContainerMinHeight: NSLayoutConstraint!
         var navigationBarCollectionViewSafeAreaBottom: NSLayoutConstraint!
         var toolbarBottom: NSLayoutConstraint!
+        var toolbarHeight: NSLayoutConstraint!
         var contentContainerTop: NSLayoutConstraint!
         var tabBarContainerTop: NSLayoutConstraint!
         var progressBarTop: NSLayoutConstraint?
@@ -105,6 +107,22 @@ class MainViewCoordinator {
         var contentContainerTopToSafeArea: NSLayoutConstraint!
         var contentContainerTopToAIChatHeader: NSLayoutConstraint!
 
+    }
+
+    func updateToolbarLayoutForAddressBarPosition(_ position: AddressBarPosition) {
+        switch position {
+        case .top:
+            toolbar.setOmnibarView(nil, height: 0)
+            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0)
+            navigationBarContainer.isHidden = false
+            isOmnibarInToolbar = false
+        case .bottom:
+            toolbar.setOmnibarView(omniBar.barView, height: omniBar.barView.expectedHeight)
+            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: omniBar.barView.expectedHeight)
+            navigationBarContainer.isHidden = true
+            setContentContainerBottomAnchorMode(.toolbar)
+            isOmnibarInToolbar = true
+        }
     }
 
     func showTopSlideContainer() {
@@ -148,7 +166,12 @@ class MainViewCoordinator {
             return
         }
 
-        navigationBarContainer.isHidden = true
+        if isOmnibarInToolbar {
+            toolbar.setOmnibarView(nil, height: 0)
+            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: 0)
+        } else {
+            navigationBarContainer.isHidden = true
+        }
 
         setContentContainerBottomAnchorMode(.safeArea)
     }
@@ -158,7 +181,13 @@ class MainViewCoordinator {
             return
         }
 
-        navigationBarContainer.isHidden = false
+        if isOmnibarInToolbar {
+            toolbar.setOmnibarView(omniBar.barView, height: omniBar.barView.expectedHeight)
+            constraints.toolbarHeight.constant = BrowserToolbarView.totalHeight(withOmnibarHeight: omniBar.barView.expectedHeight)
+            navigationBarContainer.isHidden = true
+        } else {
+            navigationBarContainer.isHidden = false
+        }
 
         if isNavigationChromeHidden {
             setContentContainerBottomAnchorMode(.unifiedToggleInput)

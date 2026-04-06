@@ -449,14 +449,15 @@ extension MainViewFactory {
     private func constrainToolbar() {
 
         // Changing this?  Best change TabSwitcherViewController too
-        let toolbarWidthMod = isiOS26 ? 14.0 : 4.0
+        let toolbarWidthMod = 0.0 // isiOS26 ? 14.0 : 4.0
 
         let toolbar = coordinator.toolbar!
         coordinator.constraints.toolbarBottom = toolbar.constrainView(superview.safeAreaLayoutGuide, by: .bottom)
+        coordinator.constraints.toolbarHeight = toolbar.constrainAttribute(.height, to: BrowserToolbarView.totalHeight(withOmnibarHeight: 0))
         NSLayoutConstraint.activate([
             toolbar.constrainView(superview, by: .width, constant: toolbarWidthMod),
             toolbar.constrainView(superview, by: .centerX),
-            toolbar.constrainAttribute(.height, to: 56),
+            coordinator.constraints.toolbarHeight,
             coordinator.constraints.toolbarBottom,
         ])
     }

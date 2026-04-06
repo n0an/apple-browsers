@@ -353,7 +353,11 @@ extension SwipeTabsCoordinator: UICollectionViewDataSource {
         }
 
         if isCurrentTab {
-            cell.omniBar = coordinator.omniBar
+            if appSettings.currentAddressBarPosition.isBottom {
+                cell.omniBar = nil
+            } else {
+                cell.omniBar = coordinator.omniBar
+            }
         } else {
             // Strong reference while we use the omnibar
             let tab = tabsModel.get(tabAt: indexPath.row)
@@ -397,7 +401,9 @@ class OmniBarCell: UICollectionViewCell {
 
     weak var omniBar: OmniBar? {
         willSet {
-            omniBar?.barView.removeFromSuperview()
+            if omniBar?.barView.superview == self {
+                omniBar?.barView.removeFromSuperview()
+            }
         }
         didSet {
             guard let omniBarView = omniBar?.barView else { return }
