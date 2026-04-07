@@ -733,6 +733,8 @@ class MainViewController: UIViewController {
             Pixel.fire(pixel: .swipeToOpenNewTab)
             self?.currentTab?.aiChatContextualSheetCoordinator.dismissSheet()
             self?.newTab()
+        } shouldUseToolbarSwipe: { [weak self] in
+            self?.unifiedToggleInputFeature.isAvailable == true
         } onSwipeStarted: { [weak self] in
             self?.performCancel()
             self?.hideKeyboard()

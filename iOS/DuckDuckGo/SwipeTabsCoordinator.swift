@@ -36,6 +36,15 @@ class SwipeTabsCoordinator: NSObject {
     let selectTab: (Tab) -> Void
     let newTab: () -> Void
     let onSwipeStarted: () -> Void
+    let shouldUseToolbarSwipe: () -> Bool
+
+    private var toolbarPanGestureRecognizer: UIPanGestureRecognizer?
+    private var toolbarSwipeStartIndex: Int?
+    private var toolbarSwipeStartContentOffset: CGPoint?
+    private var toolbarSwipeCompletion: ToolbarSwipeCompletion?
+
+    private static let toolbarSwipeCompletionDistanceRatio: CGFloat = 0.33
+    private static let toolbarSwipeCompletionVelocity: CGFloat = 500
     
     let feedbackGenerator: UISelectionFeedbackGenerator = {
         let generator = UISelectionFeedbackGenerator()
@@ -47,7 +56,11 @@ class SwipeTabsCoordinator: NSObject {
         didSet {
             if !isEnabled {
                 state = .idle
+                toolbarSwipeStartIndex = nil
+                toolbarSwipeStartContentOffset = nil
+                toolbarSwipeCompletion = nil
             }
+            updateInteractionMode()
             updateLayout()
             collectionView.reloadData()
         }
@@ -63,6 +76,7 @@ class SwipeTabsCoordinator: NSObject {
          omnibarDependencies: OmnibarDependencyProvider,
          selectTab: @escaping (Tab) -> Void,
          newTab: @escaping () -> Void,
+         shouldUseToolbarSwipe: @escaping () -> Bool,
          onSwipeStarted: @escaping () -> Void) {
         
         self.coordinator = coordinator
@@ -71,6 +85,7 @@ class SwipeTabsCoordinator: NSObject {
         self.omnibarDependencies = omnibarDependencies
         self.selectTab = selectTab
         self.newTab = newTab
+        self.shouldUseToolbarSwipe = shouldUseToolbarSwipe
         self.onSwipeStarted = onSwipeStarted
                 
         super.init()
@@ -84,7 +99,9 @@ class SwipeTabsCoordinator: NSObject {
         collectionView.backgroundColor = .clear
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.showsVerticalScrollIndicator = false
+        installToolbarSwipeGesture()
 
+        updateInteractionMode()
         updateLayout()
     }
     
@@ -152,6 +169,23 @@ class SwipeTabsCoordinator: NSObject {
         static let omniBarReuseIdentifier = "omniBar"
         static let templateReuseIdentifier = "template"
     }
+
+    private enum ToolbarSwipeCompletion {
+        case cancel
+        case select(Int)
+    }
+
+    private func installToolbarSwipeGesture() {
+        let gestureRecognizer = UIPanGestureRecognizer(target: self, action: #selector(handleToolbarPan(_:)))
+        gestureRecognizer.delegate = self
+        coordinator.toolbar.addGestureRecognizer(gestureRecognizer)
+        toolbarPanGestureRecognizer = gestureRecognizer
+    }
+
+    private func updateInteractionMode() {
+        collectionView.isScrollEnabled = isEnabled && !shouldUseToolbarSwipe()
+        toolbarPanGestureRecognizer?.isEnabled = isEnabled && shouldUseToolbarSwipe()
+    }
 }
 
 // MARK: UICollectionViewDelegate
@@ -164,13 +198,26 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             
         case .starting(let startPosition):
             let offset = startPosition.x - scrollView.contentOffset.x
+            updateSwipe(offset: offset, startPosition: startPosition)
+
+        case .swiping(let startPosition, _):
+            let offset = startPosition.x - scrollView.contentOffset.x
+            updateSwipe(offset: offset, startPosition: startPosition)
+        }
+    }
+
+    private func updateSwipe(offset: CGFloat, startPosition: CGPoint) {
+        switch state {
+        case .idle:
+            break
+
+        case .starting:
             prepareCurrentView()
             preparePreview(offset)
             state = .swiping(startPosition, offset.sign)
             onSwipeStarted()
-        
-        case .swiping(let startPosition, let sign):
-            let offset = startPosition.x - scrollView.contentOffset.x
+
+        case .swiping(_, let sign):
             if offset.sign == sign {
                 let modifier = sign == .plus ? -1.0 : 1.0
                 swipePreviewProportionally(offset: offset, modifier: modifier)
@@ -298,6 +345,26 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         }
     }
 
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        guard let toolbarSwipeCompletion else { return }
+
+        defer {
+            cleanUpToolbarSwipe()
+        }
+
+        switch toolbarSwipeCompletion {
+        case .cancel:
+            break
+        case .select(let index):
+            feedbackGenerator.selectionChanged()
+            if index >= tabsModel.count {
+                newTab()
+            } else if let tab = tabsModel.get(tabAt: index) {
+                selectTab(tab)
+            }
+        }
+    }
+
     private func cleanUpViews() {
         currentView?.transform = .identity
         currentView = nil
@@ -306,11 +373,180 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
 }
 
+extension SwipeTabsCoordinator: UIGestureRecognizerDelegate {
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let toolbarPanGestureRecognizer,
+              gestureRecognizer === toolbarPanGestureRecognizer,
+              let panGestureRecognizer = gestureRecognizer as? UIPanGestureRecognizer else {
+            return true
+        }
+
+        guard isToolbarSwipeAvailable,
+              state.isIdle,
+              let currentIndex = tabsModel?.currentIndex else {
+            return false
+        }
+
+        let velocity = panGestureRecognizer.velocity(in: coordinator.toolbar)
+        guard abs(velocity.x) > abs(velocity.y) else {
+            return false
+        }
+
+        if velocity.x < 0 {
+            return canSwipeToIndex(currentIndex + 1)
+        } else if velocity.x > 0 {
+            return canSwipeToIndex(currentIndex - 1)
+        } else {
+            return false
+        }
+    }
+
+    private var isToolbarSwipeAvailable: Bool {
+        guard isEnabled,
+              tabsModel != nil,
+              shouldUseToolbarSwipe(),
+              !coordinator.toolbar.isHidden,
+              coordinator.toolbar.alpha > 0.99 else {
+            return false
+        }
+
+        return true
+    }
+
+    @objc private func handleToolbarPan(_ gestureRecognizer: UIPanGestureRecognizer) {
+        let offset = gestureRecognizer.translation(in: coordinator.toolbar).x
+
+        switch gestureRecognizer.state {
+        case .began:
+            guard let currentIndex = tabsModel?.currentIndex else {
+                return
+            }
+            let startContentOffset = collectionView.contentOffset
+            state = .starting(startContentOffset)
+            toolbarSwipeStartIndex = currentIndex
+            toolbarSwipeStartContentOffset = startContentOffset
+            toolbarSwipeCompletion = nil
+
+        case .changed:
+            updateCollectionViewForToolbarSwipe(offset: offset)
+
+        case .ended:
+            finishToolbarSwipe(offset: offset, velocity: gestureRecognizer.velocity(in: coordinator.toolbar).x)
+
+        case .cancelled, .failed:
+            cancelToolbarSwipe(offset: offset)
+
+        default:
+            break
+        }
+    }
+
+    private func finishToolbarSwipe(offset: CGFloat, velocity: CGFloat) {
+        guard let startContentOffset = toolbarSwipeStartContentOffset else {
+            cancelToolbarSwipe(offset: offset)
+            return
+        }
+
+        if let targetIndex = targetIndexForToolbarSwipe(offset: offset, velocity: velocity) {
+            animateToolbarSwipe(toContentOffsetX: contentOffsetX(for: targetIndex), completion: .select(targetIndex))
+        } else {
+            animateToolbarSwipe(toContentOffsetX: startContentOffset.x, completion: .cancel)
+        }
+    }
+
+    private func cancelToolbarSwipe(offset: CGFloat) {
+        guard let startContentOffset = toolbarSwipeStartContentOffset,
+              collectionView.contentOffset.x != startContentOffset.x else {
+            cleanUpToolbarSwipe()
+            return
+        }
+
+        animateToolbarSwipe(toContentOffsetX: startContentOffset.x, completion: .cancel)
+    }
+
+    private func cleanUpToolbarSwipe() {
+        cleanUpViews()
+        toolbarSwipeStartIndex = nil
+        toolbarSwipeStartContentOffset = nil
+        toolbarSwipeCompletion = nil
+        state = .idle
+    }
+
+    private func updateCollectionViewForToolbarSwipe(offset: CGFloat) {
+        guard let startContentOffset = toolbarSwipeStartContentOffset else {
+            return
+        }
+
+        let contentOffsetX = boundedContentOffsetX(startContentOffset.x - offset)
+        guard collectionView.contentOffset.x != contentOffsetX else {
+            return
+        }
+
+        collectionView.contentOffset.x = contentOffsetX
+    }
+
+    private func targetIndexForToolbarSwipe(offset: CGFloat, velocity: CGFloat) -> Int? {
+        guard let startIndex = toolbarSwipeStartIndex else { return nil }
+
+        let width = coordinator.contentContainer.frame.width
+        guard width > 0 else { return nil }
+
+        let distanceThreshold = width * Self.toolbarSwipeCompletionDistanceRatio
+        let direction: Int?
+        if abs(velocity) >= Self.toolbarSwipeCompletionVelocity {
+            direction = velocity < 0 ? 1 : -1
+        } else if abs(offset) >= distanceThreshold {
+            direction = offset < 0 ? 1 : -1
+        } else {
+            direction = nil
+        }
+
+        guard let direction else { return nil }
+        let targetIndex = startIndex + direction
+        guard canSwipeToIndex(targetIndex) else { return nil }
+        return targetIndex
+    }
+
+    private func canSwipeToIndex(_ index: Int) -> Bool {
+        tabsModel.tabs.indices.contains(index) || (index == tabsModel.count && tabsModel.tabs.last?.link != nil)
+    }
+
+    private func contentOffsetX(for index: Int) -> CGFloat {
+        collectionView.frame.width * CGFloat(index)
+    }
+
+    private func boundedContentOffsetX(_ contentOffsetX: CGFloat) -> CGFloat {
+        max(0, min(contentOffsetX, maximumContentOffsetX))
+    }
+
+    private var maximumContentOffsetX: CGFloat {
+        guard collectionView.numberOfItems(inSection: 0) > 0 else {
+            return 0
+        }
+
+        return contentOffsetX(for: collectionView.numberOfItems(inSection: 0) - 1)
+    }
+
+    private func animateToolbarSwipe(toContentOffsetX contentOffsetX: CGFloat, completion: ToolbarSwipeCompletion) {
+        let targetContentOffset = CGPoint(x: boundedContentOffsetX(contentOffsetX), y: collectionView.contentOffset.y)
+        toolbarSwipeCompletion = completion
+
+        guard collectionView.contentOffset != targetContentOffset else {
+            scrollViewDidEndScrollingAnimation(collectionView)
+            return
+        }
+
+        collectionView.setContentOffset(targetContentOffset, animated: true)
+    }
+}
+
 // MARK: Public Interface
 extension SwipeTabsCoordinator {
 
     func refresh(tabsModel: TabsModelManaging, scrollToSelected: Bool = false) {
         self.tabsModel = tabsModel
+        updateInteractionMode()
         coordinator.navigationBarCollectionView.reloadData()
         
         updateLayout()
@@ -352,35 +588,11 @@ extension SwipeTabsCoordinator: UICollectionViewDataSource {
             fatalError("Not \(OmniBarCell.self)")
         }
 
+        let tab = tabsModel.get(tabAt: indexPath.row)
         if isCurrentTab {
-            cell.omniBar = coordinator.omniBar
+            cell.setOmniBar(coordinator.omniBar)
         } else {
-            // Strong reference while we use the omnibar
-            let tab = tabsModel.get(tabAt: indexPath.row)
-            let url = tab?.link?.url
-
-            let controller = cell.controller ?? OmniBarFactory.createOmniBarViewController(with: omnibarDependencies)
-
-            coordinator.parentController?.addChild(controller)
-
-            cell.omniBar = controller
-
-            cell.omniBar?.showSeparator()
-            cell.omniBar?.adjust(for: appSettings.currentAddressBarPosition)
-
-            if tab?.isAITab == true {
-                cell.omniBar?.enterAIChatMode()
-            } else if let url {
-                cell.omniBar?.startBrowsing()
-                cell.omniBar?.resetPrivacyIcon(for: url)
-            } else {
-                cell.omniBar?.stopBrowsing()
-            }
-
-            cell.omniBar?.refreshText(forUrl: url, forceFullURL: appSettings.showFullSiteAddress)
-
-            controller.didMove(toParent: coordinator.parentController)
-            cell.controller = controller
+            configureOmniBarPreview(in: cell, for: tab)
         }
 
         cell.setNeedsUpdateConstraints()
@@ -388,6 +600,39 @@ extension SwipeTabsCoordinator: UICollectionViewDataSource {
         return cell
     }
 
+    private func configureOmniBarPreview(in cell: OmniBarCell, for tab: Tab?) {
+        let url = tab?.link?.url
+        let controller = cell.controller ?? OmniBarFactory.createOmniBarViewController(with: omnibarDependencies)
+
+        let didAddController: Bool
+        if let parentController = coordinator.parentController, controller.parent == nil {
+            parentController.addChild(controller)
+            didAddController = true
+        } else {
+            didAddController = false
+        }
+
+        cell.setOmniBar(controller)
+
+        cell.omniBar?.showSeparator()
+        cell.omniBar?.adjust(for: appSettings.currentAddressBarPosition)
+
+        if tab?.isAITab == true {
+            cell.omniBar?.enterAIChatMode()
+        } else if let url {
+            cell.omniBar?.startBrowsing()
+            cell.omniBar?.resetPrivacyIcon(for: url)
+        } else {
+            cell.omniBar?.stopBrowsing()
+        }
+
+        cell.omniBar?.refreshText(forUrl: url, forceFullURL: appSettings.showFullSiteAddress)
+
+        if didAddController {
+            controller.didMove(toParent: coordinator.parentController)
+        }
+        cell.controller = controller
+    }
 }
 
 class OmniBarCell: UICollectionViewCell {
@@ -397,21 +642,31 @@ class OmniBarCell: UICollectionViewCell {
 
     weak var omniBar: OmniBar? {
         willSet {
+            guard omniBar !== newValue else { return }
             omniBar?.barView.removeFromSuperview()
         }
         didSet {
             guard let omniBarView = omniBar?.barView else { return }
-
-            omniBarView.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(omniBarView)
-
-            NSLayoutConstraint.activate([
-                omniBarView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
-                omniBarView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
-                omniBarView.topAnchor.constraint(equalTo: topAnchor),
-                omniBarView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            ])
+            installHostedView(omniBarView)
         }
+    }
+
+    func setOmniBar(_ omniBar: OmniBar?) {
+        self.omniBar = omniBar
+    }
+
+    private func installHostedView(_ view: UIView) {
+        guard view.superview !== self else { return }
+
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
+            view.topAnchor.constraint(equalTo: topAnchor),
+            view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
 
     /// Forwards an overflow point to the omnibar view for hit testing.
