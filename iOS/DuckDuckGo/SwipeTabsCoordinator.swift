@@ -20,6 +20,7 @@
 import UIKit
 import Core
 import BrowserServicesKit
+import AIChat
 
 class SwipeTabsCoordinator: NSObject {
     
@@ -37,11 +38,19 @@ class SwipeTabsCoordinator: NSObject {
     let newTab: () -> Void
     let onSwipeStarted: () -> Void
     let shouldUseToolbarSwipe: () -> Bool
+    let isUnifiedInputToggleEnabled: () -> Bool
 
     private var toolbarPanGestureRecognizer: UIPanGestureRecognizer?
     private var toolbarSwipeStartIndex: Int?
     private var toolbarSwipeStartContentOffset: CGPoint?
     private var toolbarSwipeCompletion: ToolbarSwipeCompletion?
+    private var toolbarSwipeChromeState: ToolbarSwipeChromeState?
+    private weak var toolbarSwipeChromeContainer: UIView?
+    private weak var toolbarSwipeCurrentChromeView: UIView?
+    private weak var toolbarSwipeTargetChromeView: UIView?
+    private weak var toolbarSwipeCurrentHeaderView: UIView?
+    private weak var toolbarSwipeTargetHeaderView: UIView?
+    private var toolbarSwipeChromeViewControllers: [UIViewController] = []
 
     private static let toolbarSwipeCompletionDistanceRatio: CGFloat = 0.33
     private static let toolbarSwipeCompletionVelocity: CGFloat = 500
@@ -59,6 +68,7 @@ class SwipeTabsCoordinator: NSObject {
                 toolbarSwipeStartIndex = nil
                 toolbarSwipeStartContentOffset = nil
                 toolbarSwipeCompletion = nil
+                restoreToolbarSwipeChrome()
             }
             updateInteractionMode()
             updateLayout()
@@ -77,6 +87,7 @@ class SwipeTabsCoordinator: NSObject {
          selectTab: @escaping (Tab) -> Void,
          newTab: @escaping () -> Void,
          shouldUseToolbarSwipe: @escaping () -> Bool,
+         isUnifiedInputToggleEnabled: @escaping () -> Bool,
          onSwipeStarted: @escaping () -> Void) {
         
         self.coordinator = coordinator
@@ -86,6 +97,7 @@ class SwipeTabsCoordinator: NSObject {
         self.selectTab = selectTab
         self.newTab = newTab
         self.shouldUseToolbarSwipe = shouldUseToolbarSwipe
+        self.isUnifiedInputToggleEnabled = isUnifiedInputToggleEnabled
         self.onSwipeStarted = onSwipeStarted
                 
         super.init()
@@ -175,6 +187,15 @@ class SwipeTabsCoordinator: NSObject {
         case select(Int)
     }
 
+    private struct ToolbarSwipeChromeState {
+        let navigationBarCollectionAlpha: CGFloat
+        let navigationBarCollectionUserInteractionEnabled: Bool
+        let unifiedToggleInputAlpha: CGFloat
+        let unifiedToggleInputHidden: Bool
+        let aiChatHeaderAlpha: CGFloat
+        let aiChatHeaderHidden: Bool
+    }
+
     private func installToolbarSwipeGesture() {
         let gestureRecognizer = UIPanGestureRecognizer(target: self, action: #selector(handleToolbarPan(_:)))
         gestureRecognizer.delegate = self
@@ -214,6 +235,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         case .starting:
             prepareCurrentView()
             preparePreview(offset)
+            prepareToolbarSwipeChromePreview(offset: offset)
             state = .swiping(startPosition, offset.sign)
             onSwipeStarted()
 
@@ -222,9 +244,11 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
                 let modifier = sign == .plus ? -1.0 : 1.0
                 swipePreviewProportionally(offset: offset, modifier: modifier)
                 swipeCurrentViewProportionally(offset: offset)
+                swipeToolbarChromePreviews(offset: offset, modifier: modifier)
                 currentView?.transform.tx = offset
             } else {
                 cleanUpViews()
+                cleanUpToolbarSwipeChromePreview()
                 state = .starting(startPosition)
             }
         }
@@ -268,7 +292,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let tab = tabsModel.get(tabAt: nextIndex)
         if let tab, let image = tabPreviewsSource.preview(for: tab) {
             createPreviewFromImage(image)
-            if appSettings.currentAddressBarPosition.isBottom,
+            if effectiveAddressBarPosition(for: tab).isBottom,
                tab.link != nil,
                let collectionView = coordinator.navigationBarContainer.subviews.first as? UICollectionView {
                 // Adjust the preview height to account for the omnibar at the bottom
@@ -348,14 +372,11 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
         guard let toolbarSwipeCompletion else { return }
 
-        defer {
-            cleanUpToolbarSwipe()
-        }
-
         switch toolbarSwipeCompletion {
         case .cancel:
-            break
+            cleanUpToolbarSwipe(restoringChrome: true)
         case .select(let index):
+            cleanUpToolbarSwipe(restoringChrome: shouldRestoreToolbarSwipeChrome(afterSelecting: index))
             feedbackGenerator.selectionChanged()
             if index >= tabsModel.count {
                 newTab()
@@ -427,6 +448,7 @@ extension SwipeTabsCoordinator: UIGestureRecognizerDelegate {
             toolbarSwipeStartIndex = currentIndex
             toolbarSwipeStartContentOffset = startContentOffset
             toolbarSwipeCompletion = nil
+            prepareToolbarSwipeChrome()
 
         case .changed:
             updateCollectionViewForToolbarSwipe(offset: offset)
@@ -458,19 +480,245 @@ extension SwipeTabsCoordinator: UIGestureRecognizerDelegate {
     private func cancelToolbarSwipe(offset: CGFloat) {
         guard let startContentOffset = toolbarSwipeStartContentOffset,
               collectionView.contentOffset.x != startContentOffset.x else {
-            cleanUpToolbarSwipe()
+            cleanUpToolbarSwipe(restoringChrome: true)
             return
         }
 
         animateToolbarSwipe(toContentOffsetX: startContentOffset.x, completion: .cancel)
     }
 
-    private func cleanUpToolbarSwipe() {
+    private func cleanUpToolbarSwipe(restoringChrome: Bool) {
         cleanUpViews()
+        cleanUpToolbarSwipeChromePreview()
+        if restoringChrome {
+            restoreToolbarSwipeChrome()
+        } else {
+            toolbarSwipeChromeState = nil
+        }
         toolbarSwipeStartIndex = nil
         toolbarSwipeStartContentOffset = nil
         toolbarSwipeCompletion = nil
         state = .idle
+    }
+
+    private func shouldRestoreToolbarSwipeChrome(afterSelecting index: Int) -> Bool {
+        guard let tab = tabsModel.get(tabAt: index) else { return true }
+        return !shouldUseToolbarSwipe() || !tab.isAITab
+    }
+
+    private func prepareToolbarSwipeChrome() {
+        guard toolbarSwipeChromeState == nil else { return }
+
+        toolbarSwipeChromeState = ToolbarSwipeChromeState(
+            navigationBarCollectionAlpha: collectionView.alpha,
+            navigationBarCollectionUserInteractionEnabled: collectionView.isUserInteractionEnabled,
+            unifiedToggleInputAlpha: coordinator.unifiedToggleInputContainer.alpha,
+            unifiedToggleInputHidden: coordinator.unifiedToggleInputContainer.isHidden,
+            aiChatHeaderAlpha: coordinator.aiChatTabChatHeaderContainer.alpha,
+            aiChatHeaderHidden: coordinator.aiChatTabChatHeaderContainer.isHidden
+        )
+        collectionView.alpha = 0
+        collectionView.isUserInteractionEnabled = false
+        coordinator.unifiedToggleInputContainer.alpha = 0
+        coordinator.aiChatTabChatHeaderContainer.isHidden = true
+    }
+
+    private func restoreToolbarSwipeChrome() {
+        guard let toolbarSwipeChromeState else { return }
+
+        collectionView.alpha = toolbarSwipeChromeState.navigationBarCollectionAlpha
+        collectionView.isUserInteractionEnabled = toolbarSwipeChromeState.navigationBarCollectionUserInteractionEnabled
+        coordinator.unifiedToggleInputContainer.alpha = toolbarSwipeChromeState.unifiedToggleInputAlpha
+        coordinator.unifiedToggleInputContainer.isHidden = toolbarSwipeChromeState.unifiedToggleInputHidden
+        coordinator.aiChatTabChatHeaderContainer.alpha = toolbarSwipeChromeState.aiChatHeaderAlpha
+        coordinator.aiChatTabChatHeaderContainer.isHidden = toolbarSwipeChromeState.aiChatHeaderHidden
+        self.toolbarSwipeChromeState = nil
+    }
+
+    private func prepareToolbarSwipeChromePreview(offset: CGFloat) {
+        guard toolbarSwipeChromeContainer == nil,
+              let currentIndex = tabsModel.currentIndex else {
+            return
+        }
+
+        let modifier = offset > 0 ? -1 : 1
+        let targetIndex = currentIndex + modifier
+        guard canSwipeToIndex(targetIndex) else { return }
+
+        let currentTab = tabsModel.get(tabAt: currentIndex)
+        let targetTab = tabsModel.get(tabAt: targetIndex)
+        let container = UIView(frame: coordinator.superview.bounds)
+        container.backgroundColor = .clear
+        container.isUserInteractionEnabled = false
+        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        coordinator.superview.addSubview(container)
+
+        let currentChromeView = makeChromePreviewView(for: currentTab, usingCurrentChrome: true)
+        let targetChromeView = makeChromePreviewView(for: targetTab, usingCurrentChrome: false)
+        currentChromeView.frame = chromePreviewFrame(for: currentTab)
+        targetChromeView.frame = chromePreviewFrame(for: targetTab)
+        targetChromeView.transform.tx = coordinator.superview.bounds.width * CGFloat(modifier)
+        let currentHeaderView = makeHeaderPreviewView(for: currentTab)
+        let targetHeaderView = makeHeaderPreviewView(for: targetTab)
+        currentHeaderView?.frame = headerPreviewFrame()
+        targetHeaderView?.frame = headerPreviewFrame()
+        targetHeaderView?.transform.tx = coordinator.superview.bounds.width * CGFloat(modifier)
+
+        container.addSubview(currentChromeView)
+        container.addSubview(targetChromeView)
+        if let currentHeaderView {
+            container.addSubview(currentHeaderView)
+        }
+        if let targetHeaderView {
+            container.addSubview(targetHeaderView)
+        }
+        completeToolbarSwipeChromeViewControllerContainment()
+
+        toolbarSwipeChromeContainer = container
+        toolbarSwipeCurrentChromeView = currentChromeView
+        toolbarSwipeTargetChromeView = targetChromeView
+        toolbarSwipeCurrentHeaderView = currentHeaderView
+        toolbarSwipeTargetHeaderView = targetHeaderView
+    }
+
+    private func makeChromePreviewView(for tab: Tab?, usingCurrentChrome: Bool) -> UIView {
+        if tab?.isAITab == true {
+            return makeUnifiedInputChromePreview()
+        }
+
+        if usingCurrentChrome,
+           let snapshot = coordinator.omniBar.barView.snapshotView(afterScreenUpdates: false) {
+            return snapshot
+        }
+
+        return makeOmniBarChromePreview(for: tab)
+    }
+
+    private func makeHeaderPreviewView(for tab: Tab?) -> UIView? {
+        guard tab?.isAITab == true else { return nil }
+        return snapshotAIChatHeaderView()
+    }
+
+    private func makeUnifiedInputChromePreview() -> UIView {
+        let controller = UnifiedToggleInputViewController(isToggleEnabled: isUnifiedInputToggleEnabled())
+        addToolbarSwipeChromeViewController(controller)
+        controller.updateToggleEnabled(isUnifiedInputToggleEnabled())
+        controller.apply(UTIViewConfig(
+            isExpanded: false,
+            cardPosition: .bottom,
+            usesOmnibarMargins: false,
+            isToolbarSubmitHidden: true,
+            inactiveAppearance: false,
+            inputMode: .aiChat,
+            isTopBarPosition: false
+        ), animated: false)
+        controller.deactivateInput()
+        controller.isCustomizeResponsesButtonHidden = false
+        return controller.view
+    }
+
+    private func makeOmniBarChromePreview(for tab: Tab?) -> UIView {
+        let controller = OmniBarFactory.createOmniBarViewController(with: omnibarDependencies)
+        let url = tab?.link?.url
+        addToolbarSwipeChromeViewController(controller)
+
+        controller.showSeparator()
+        controller.adjust(for: appSettings.currentAddressBarPosition)
+
+        if let url {
+            controller.startBrowsing()
+            controller.resetPrivacyIcon(for: url)
+        } else {
+            controller.stopBrowsing()
+        }
+
+        controller.setSelectedTextEntryMode(tab?.preferredTextEntryMode ?? .search)
+        controller.refreshText(forUrl: url, forceFullURL: appSettings.showFullSiteAddress)
+        return controller.barView
+    }
+
+    private func addToolbarSwipeChromeViewController(_ controller: UIViewController) {
+        if let parentController = coordinator.parentController {
+            parentController.addChild(controller)
+        }
+        toolbarSwipeChromeViewControllers.append(controller)
+    }
+
+    private func completeToolbarSwipeChromeViewControllerContainment() {
+        guard let parentController = coordinator.parentController else { return }
+        toolbarSwipeChromeViewControllers.forEach {
+            $0.didMove(toParent: parentController)
+        }
+    }
+
+    private func chromePreviewFrame(for tab: Tab?) -> CGRect {
+        coordinator.superview.layoutIfNeeded()
+        let width = coordinator.superview.bounds.width
+        let height = omniBarHeight
+        let y: CGFloat
+
+        switch effectiveAddressBarPosition(for: tab) {
+        case .top:
+            y = coordinator.superview.safeAreaLayoutGuide.layoutFrame.minY
+        case .bottom:
+            y = coordinator.toolbar.frame.minY - height
+        }
+
+        return CGRect(x: 0, y: y, width: width, height: height)
+    }
+
+    private func headerPreviewFrame() -> CGRect {
+        coordinator.superview.layoutIfNeeded()
+        return coordinator.aiChatTabChatHeaderContainer.frame
+    }
+
+    private func snapshotAIChatHeaderView() -> UIView? {
+        let headerContainer = coordinator.aiChatTabChatHeaderContainer
+        let wasHidden = headerContainer.isHidden
+        let previousAlpha = headerContainer.alpha
+
+        if wasHidden {
+            headerContainer.isHidden = false
+        }
+        headerContainer.alpha = 1
+        coordinator.superview.layoutIfNeeded()
+
+        let snapshot = headerContainer.snapshotView(afterScreenUpdates: true)
+
+        headerContainer.alpha = previousAlpha
+        headerContainer.isHidden = wasHidden
+
+        return snapshot
+    }
+
+    private func effectiveAddressBarPosition(for tab: Tab?) -> AddressBarPosition {
+        if tab?.isAITab == true && shouldUseToolbarSwipe() {
+            return .bottom
+        }
+        return appSettings.currentAddressBarPosition
+    }
+
+    private func swipeToolbarChromePreviews(offset: CGFloat, modifier: CGFloat) {
+        let width = coordinator.superview.bounds.width
+        toolbarSwipeCurrentChromeView?.transform.tx = offset
+        toolbarSwipeTargetChromeView?.transform.tx = (width * modifier) + offset
+        toolbarSwipeCurrentHeaderView?.transform.tx = offset
+        toolbarSwipeTargetHeaderView?.transform.tx = (width * modifier) + offset
+    }
+
+    private func cleanUpToolbarSwipeChromePreview() {
+        toolbarSwipeChromeContainer?.removeFromSuperview()
+        toolbarSwipeChromeContainer = nil
+        toolbarSwipeCurrentChromeView = nil
+        toolbarSwipeTargetChromeView = nil
+        toolbarSwipeCurrentHeaderView = nil
+        toolbarSwipeTargetHeaderView = nil
+        toolbarSwipeChromeViewControllers.forEach {
+            $0.willMove(toParent: nil)
+            $0.view.removeFromSuperview()
+            $0.removeFromParent()
+        }
+        toolbarSwipeChromeViewControllers.removeAll()
     }
 
     private func updateCollectionViewForToolbarSwipe(offset: CGFloat) {
@@ -622,8 +870,10 @@ extension SwipeTabsCoordinator: UICollectionViewDataSource {
         } else if let url {
             cell.omniBar?.startBrowsing()
             cell.omniBar?.resetPrivacyIcon(for: url)
+            cell.omniBar?.setSelectedTextEntryMode(tab?.preferredTextEntryMode ?? .search)
         } else {
             cell.omniBar?.stopBrowsing()
+            cell.omniBar?.setSelectedTextEntryMode(tab?.preferredTextEntryMode ?? .search)
         }
 
         cell.omniBar?.refreshText(forUrl: url, forceFullURL: appSettings.showFullSiteAddress)

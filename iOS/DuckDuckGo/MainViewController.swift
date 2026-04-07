@@ -735,6 +735,8 @@ class MainViewController: UIViewController {
             self?.newTab()
         } shouldUseToolbarSwipe: { [weak self] in
             self?.unifiedToggleInputFeature.isAvailable == true
+        } isUnifiedInputToggleEnabled: { [weak self] in
+            self?.aiChatSettings.isAIChatSearchInputUserSettingsEnabled == true
         } onSwipeStarted: { [weak self] in
             self?.performCancel()
             self?.hideKeyboard()
