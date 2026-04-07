@@ -669,11 +669,13 @@ extension SwipeTabsCoordinator: UIGestureRecognizerDelegate {
 
     private func headerPreviewFrame() -> CGRect {
         coordinator.superview.layoutIfNeeded()
-        return coordinator.aiChatTabChatHeaderContainer.frame
+        return coordinator.aiChatTabChatHeaderContainer?.frame ?? .zero
     }
 
     private func snapshotAIChatHeaderView() -> UIView? {
-        let headerContainer = coordinator.aiChatTabChatHeaderContainer
+        guard let headerContainer = coordinator.aiChatTabChatHeaderContainer else {
+            return nil
+        }
         let wasHidden = headerContainer.isHidden
         let previousAlpha = headerContainer.alpha
 
