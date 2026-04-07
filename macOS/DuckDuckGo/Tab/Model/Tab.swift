@@ -573,6 +573,14 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
 
     @Published private(set) var audioStateTest: WebView.AudioState = .unmuted(isPlayingAudio: false)
+    @Published private(set) var mustDisplayAutoplayPolicy: Bool = false
+
+    private(set) var hasAutoplayVideo: Bool = false {
+        didSet {
+            if hasAutoplayVideo == oldValue { return }
+            refreshDisplaysAutoplayPolicy()
+        }
+    }
 
     // MARK: - Tab Suspension
 
@@ -654,6 +662,11 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
 
     private func handleUrlDidChange() {
+        refreshTabContent()
+        refreshDisplaysAutoplayPolicy()
+    }
+
+    private func refreshTabContent() {
         if let url = webView.url {
             let content = TabContent.contentFromURL(url, source: .webViewUpdated)
 
@@ -1290,12 +1303,16 @@ extension Tab {
 
 extension Tab {
 
-    var mustDisplayAutoplayPolicy: Bool {
-        guard featureFlagger.isFeatureOn(.autoplayPolicy), let targetURL = content.urlForWebView else {
-            return false
+    func refreshDisplaysAutoplayPolicy() {
+        let isFeatureEnabled = featureFlagger.isFeatureOn(.autoplayPolicy)
+        let isHttpOrHttps = content.urlForWebView?.isHttpOrHttps == true
+        let displaysAutoplayPolicy = isFeatureEnabled && isHttpOrHttps && hasAutoplayVideo
+
+        guard displaysAutoplayPolicy != mustDisplayAutoplayPolicy else {
+            return
         }
 
-        return targetURL.isHttp || targetURL.isHttps
+        mustDisplayAutoplayPolicy = displaysAutoplayPolicy
     }
 }
 
@@ -1310,6 +1327,7 @@ extension Tab: UserContentControllerDelegate {
 
         userScripts.debugScript.instrumentation = instrumentation
         userScripts.pageObserverScript.delegate = self
+        userScripts.mediaPlaybackScript.delegate = self
         userScripts.serpSettingsUserScript?.delegate = self
         userScripts.serpSettingsUserScript?.webView = self.webView
         specialPagesUserScript = nil
@@ -1325,6 +1343,14 @@ extension Tab: PageObserverUserScriptDelegate {
         delegate?.tabPageDOMLoaded(self)
     }
 
+}
+
+extension Tab: MediaPlaybackUserScriptDelegate {
+
+    @MainActor
+    func mediaPlaybackUserScript(_ script: MediaPlaybackUserScript, hasAutoplayVideoDidChange autoplaysVideo: Bool) {
+        hasAutoplayVideo = autoplaysVideo
+    }
 }
 
 extension Tab: SERPSettingsUserScriptDelegate {

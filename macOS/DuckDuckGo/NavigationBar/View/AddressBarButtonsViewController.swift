@@ -268,6 +268,7 @@ final class AddressBarButtonsViewController: NSViewController {
 
     private var cancellables = Set<AnyCancellable>()
     private var urlCancellable: AnyCancellable?
+    private var autoplayCancellable: AnyCancellable?
     private var zoomLevelCancellable: AnyCancellable?
     private var permissionsCancellables = Set<AnyCancellable>()
     private var trackerAnimationTriggerCancellable: AnyCancellable?
@@ -603,6 +604,7 @@ final class AddressBarButtonsViewController: NSViewController {
             subscribeToUrl()
             subscribeToPermissions()
             subscribeToPrivacyEntryPointIconUpdateTrigger()
+            subscribeToDisplaysAutoplayPolicy()
 
             updatePrivacyEntryPointIcon()
             updateAIChatButtonState()
@@ -647,6 +649,20 @@ final class AddressBarButtonsViewController: NSViewController {
                 updatePrivacyEntryPointIcon()
                 configureAIChatButton()
                 subscribeToTrackerAnimationTrigger()
+            }
+    }
+
+    private func subscribeToDisplaysAutoplayPolicy() {
+        guard let tabViewModel else {
+            autoplayCancellable = nil
+            return
+        }
+
+        autoplayCancellable = tabViewModel.tab.$mustDisplayAutoplayPolicy
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updatePermissionCenterButton()
             }
     }
 

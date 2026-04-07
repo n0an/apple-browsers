@@ -59,6 +59,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let historyViewUserScript: HistoryViewUserScript
     let serpSettingsUserScript: SERPSettingsUserScript?
     let duckAiNativeStorageUserScript: DuckAiNativeStorageUserScript?
+    let mediaPlaybackScript = MediaPlaybackUserScript()
     let faviconScript = FaviconUserScript()
 
     private let contentScopePreferences: ContentScopePreferences
@@ -273,7 +274,8 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         contentBlockerRulesScript,
         contentScopeUserScript,
         contentScopeUserScriptIsolated,
-        autofillScript
+        autofillScript,
+        mediaPlaybackScript
     ]
 
     @MainActor
