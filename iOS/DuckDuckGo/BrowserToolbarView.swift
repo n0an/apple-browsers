@@ -23,12 +23,12 @@ import UIKit
 final class BrowserToolbarView: UIView {
 
     static let extendedHitWidth: CGFloat = 45
-    static let buttonsHeight: CGFloat = 56
+    static let buttonsHeight: CGFloat = 50 // 56
     static let omnibarHorizontalInset: CGFloat = -8
     private static let horizontalEdgePadding: CGFloat = 8
     private static let cornerRadius: CGFloat = 32
     private static let barOuterInsets = UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 24)
-    private static let verticalContentPadding: CGFloat = 2
+    private static let verticalContentPadding: CGFloat = 0 // 2
     private static let omnibarToButtonsSpacing: CGFloat = 2
 
     private let materialBackgroundView: UIVisualEffectView = {

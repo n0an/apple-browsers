@@ -221,9 +221,9 @@ class DefaultTabSwitcherBarsStateHandler: TabSwitcherBarsStateHandling {
             newItems = [
                 tabSwitcherStyleButton,
 
-                .flexibleSpace(),
-
-                invisibleBalancingButton(),
+//                .flexibleSpace(),
+//
+//                invisibleBalancingButton(),
 
                 .flexibleSpace(),
 
@@ -232,8 +232,6 @@ class DefaultTabSwitcherBarsStateHandler: TabSwitcherBarsStateHandling {
                 .flexibleSpace(),
 
                 plusButton,
-
-                .flexibleSpace(),
 
                 editButton,
             ].compactMap { $0 }
@@ -254,12 +252,12 @@ class DefaultTabSwitcherBarsStateHandler: TabSwitcherBarsStateHandling {
             isBottomBarHidden = true
         }
 
-        if #available(iOS 26, *) {
-            newItems.forEach {
-                $0.sharesBackground = false
-                $0.hidesSharedBackground = true
-            }
-        }
+//        if #available(iOS 26, *) {
+//            newItems.forEach {
+//                $0.sharesBackground = false
+//                $0.hidesSharedBackground = true
+//            }
+//        }
 
         bottomBarItems = newItems
     }
@@ -274,8 +272,8 @@ class DefaultTabSwitcherBarsStateHandler: TabSwitcherBarsStateHandling {
 
         let barItem = UIBarButtonItem(customView: button)
         if #available(iOS 26.0, *) {
-            barItem.sharesBackground = false
-            barItem.hidesSharedBackground = true
+             barItem.sharesBackground = false
+             barItem.hidesSharedBackground = true
         }
 
         return barItem

@@ -31,13 +31,13 @@ final class TabSwitcherStaticButton: BrowserChromeButton, TabSwitcherButton {
     // Just to satisfy protocol requirement
     let pointer: UIView? = nil
 
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: 34, height: 44)
-    }
+//    override var intrinsicContentSize: CGSize {
+//        CGSize(width: 34, height: 44)
+//    }
 
     init() {
         super.init()
-        self.frame = CGRect(x: 0, y: 0, width: 34, height: 44)
+        self.frame = .zero // CGRect(x: 0, y: 0, width: 34, height: 44)
 
         addAction(UIAction(handler: { [weak self] _ in
             guard let self else { return }

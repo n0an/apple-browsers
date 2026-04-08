@@ -31,7 +31,7 @@ class BrowserChromeButton: UIButton {
 
     var type: ButtonType {
         didSet {
-            applyConfiguration()
+            // applyConfiguration()
         }
     }
 
@@ -43,16 +43,17 @@ class BrowserChromeButton: UIButton {
         self.type = type
         super.init(frame: .zero)
 
-        applyConfiguration(animated: false)
+        // applyConfiguration(animated: false)
     }
     
     required init?(coder: NSCoder) {
         self.type = .primary
         super.init(coder: coder)
 
-        applyConfiguration(animated: false)
+        // applyConfiguration(animated: false)
     }
 
+    /*
     func addBorder(borderFrame: CGRect = CGRect(x: 0, y: 0, width: 80, height: 40)) {
         automaticallyUpdatesConfiguration = false
         guard border == nil else { return }
@@ -112,11 +113,12 @@ class BrowserChromeButton: UIButton {
         super.layoutSubviews()
         border?.center = center
     }
-
+*/
     func setImage(_ image: UIImage?) {
-        configuration?.image = image
+//        configuration?.image = image
+        setImage(image, for: .normal)
     }
-
+/*
     override func setNeedsDisplay() {
         border?.layer.borderColor = UIColor(designSystemColor: .lines).cgColor
         super.setNeedsDisplay()
@@ -144,8 +146,8 @@ class BrowserChromeButton: UIButton {
 
         configurationUpdateHandler = { button in
             var newConfiguration = button.configuration ?? defaultConfiguration
-            newConfiguration.baseForegroundColor = type.foregroundColor(for: button.state)
-            newConfiguration.baseBackgroundColor = type.backgroundColor(for: button.state)
+            // newConfiguration.baseForegroundColor = type.foregroundColor(for: button.state)
+            // newConfiguration.baseBackgroundColor = type.backgroundColor(for: button.state)
             if animated {
                 UIViewPropertyAnimator(duration: 0.25, curve: .easeInOut) {
                     button.configuration = newConfiguration
@@ -166,6 +168,7 @@ class BrowserChromeButton: UIButton {
             return .omniBarDefault()
         }
     }
+     */
 }
 
 private extension BrowserChromeButton.ButtonType {

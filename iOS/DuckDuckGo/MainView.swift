@@ -453,6 +453,7 @@ extension MainViewFactory {
 
         let toolbar = coordinator.toolbar!
         coordinator.constraints.toolbarBottom = toolbar.constrainView(superview.safeAreaLayoutGuide, by: .bottom)
+//        coordinator.constraints.toolbarBottom = toolbar.bottomAnchor.constraint(equalTo: superview.bottomAnchor)
         coordinator.constraints.toolbarHeight = toolbar.constrainAttribute(.height, to: BrowserToolbarView.totalHeight(withOmnibarHeight: 0))
         NSLayoutConstraint.activate([
             toolbar.constrainView(superview, by: .width, constant: toolbarWidthMod),

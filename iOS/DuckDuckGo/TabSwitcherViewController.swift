@@ -959,9 +959,9 @@ extension TabSwitcherViewController {
         
         refreshDisplayModeButton()
         
-        titleBarView.tintColor = theme.barTintColor
+        // titleBarView.tintColor = theme.barTintColor
         if #available(iOS 26.0, *) {
-            titleBarView.backItem?.rightBarButtonItem?.hidesSharedBackground = true
+            // titleBarView.backItem?.rightBarButtonItem?.hidesSharedBackground = true
         }
 
         toolbar.barTintColor = theme.barBackgroundColor
