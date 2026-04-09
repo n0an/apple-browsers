@@ -398,6 +398,30 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     private let stackView = UIStackView()
 
+    private let glassEffect: UIView = {
+        let view: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            view = UIVisualEffectView(effect: UIGlassEffect())
+            view.cornerConfiguration = .capsule()
+        } else {
+            view = UIVisualEffectView()
+        }
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        return view
+    }()
+
+    private let opaqueEffect: UIView = {
+        let view: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+            view.cornerConfiguration = .capsule()
+        } else {
+            view = UIVisualEffectView()
+        }
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        return view
+    }()
+
     static func create() -> Self {
         Self.init()
     }
@@ -419,6 +443,22 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func makeGlass() {
+        glassEffect.removeFromSuperview()
+        opaqueEffect.removeFromSuperview()
+        glassEffect.frame = searchAreaContainerView.bounds
+        searchAreaContainerView.insertSubview(glassEffect, at: 0)
+        searchAreaContainerView.backgroundColor = .clear
+    }
+
+    func makeOpaque() {
+        glassEffect.removeFromSuperview()
+        opaqueEffect.removeFromSuperview()
+//        opaqueEffect.frame = searchAreaContainerView.bounds
+//        searchAreaContainerView.insertSubview(opaqueEffect, at: 0)
+        searchAreaContainerView.backgroundColor = UIColor(designSystemColor: .urlBar)
     }
 
     private func setUpSubviews() {
@@ -581,7 +621,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         searchAreaContainerView.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
         searchAreaContainerView.setContentHuggingPriority(.defaultLow, for: .vertical)
 
-        searchAreaContainerView.backgroundColor = UIColor(designSystemColor: .urlBar)
+        // searchAreaContainerView.backgroundColor = UIColor(designSystemColor: .urlBar)
+        searchAreaContainerView.backgroundColor = .red
+
         searchAreaContainerView.layer.cornerRadius = Metrics.cornerRadius
         searchAreaContainerView.layer.cornerCurve = .continuous
 
@@ -696,7 +738,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaContainerView.backgroundColor = UIColor(singleUseColor: .fireModeBackground)
             activeOutlineView.layer.borderColor = UIColor(singleUseColor: .fireModeAccent).cgColor
         } else {
-            searchAreaContainerView.backgroundColor = UIColor(designSystemColor: .urlBar)
+            //  searchAreaContainerView.backgroundColor = .clear // UIColor(designSystemColor: .urlBar)
             activeOutlineView.layer.borderColor = UIColor(designSystemColor: .accent).cgColor
         }
         let style: UIUserInterfaceStyle = fireMode ? .dark : .unspecified
@@ -1044,9 +1086,9 @@ extension DefaultOmniBarView {
 
     // Used to mask shadows going outside of bounds to prevent them covering other content
     func updateMaskLayer(maskTop: Bool, clip: Bool) {
-        self.masksTop = maskTop
-        self.clipsContent = clip
-        updateMaskLayer()
+//        self.masksTop = maskTop
+//        self.clipsContent = clip
+//        updateMaskLayer()
     }
 
     private func updateMaskLayer() {

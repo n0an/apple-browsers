@@ -106,6 +106,9 @@ protocol OmniBarView: UIView, OmniBarStatusUpdateable {
 
     // Fire mode
     func refreshFireMode(fireMode: Bool)
+
+    func makeGlass()
+    func makeOpaque()
 }
 
 /// iPad-specific extension for the duck.ai mode toggle and expandable search area.

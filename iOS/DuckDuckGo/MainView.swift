@@ -257,15 +257,21 @@ extension MainViewFactory {
 
     final class StatusBackgroundView: UIVisualEffectView { }
     private func createStatusBackground() {
-        if #available(iOS 26, *) {
-            let effect = UIGlassEffect(style: .regular)
-            let view = StatusBackgroundView(effect: effect)
-            coordinator.statusBackground = view
-        } else {
-            let effect = UIBlurEffect(style: .systemThinMaterial)
+//        if #available(iOS 26, *) {
+//            let effect = UIGlassEffect(style: .regular)
+//            let view = StatusBackgroundView(effect: effect)
+//            coordinator.statusBackground = view
+//        } else {
+//        let effect = UIBlurEffect(style: .systemUltraThinMaterial)
+//            let view = StatusBackgroundView(effect: effect)
+        // view.isHidden = true
+
+        if #available(iOS 26.1, *) {
+            let effect = UIColorEffect(color: UIColor(designSystemColor: .surface).withAlphaComponent(0.5))
             let view = StatusBackgroundView(effect: effect)
             coordinator.statusBackground = view
         }
+//        }
         superview.addSubview(coordinator.statusBackground)
     }
 

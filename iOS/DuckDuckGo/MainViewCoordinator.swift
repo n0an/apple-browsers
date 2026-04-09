@@ -151,9 +151,11 @@ class MainViewCoordinator {
 
         switch position {
         case .top:
+            omniBar.barView.makeGlass()
             setAddressBarBottomActive(false)
             setAddressBarTopActive(true)
         case .bottom:
+            omniBar.barView.makeOpaque()
             setAddressBarTopActive(false)
             setAddressBarBottomActive(true)
         }
