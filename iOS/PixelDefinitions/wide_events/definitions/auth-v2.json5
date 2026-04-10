@@ -43,6 +43,11 @@
                         "type": "integer",
                         "description": "The latency value of the JWKS call.",
                         "enum": [1000, 5000, 10000, 30000, 60000, 300000, 600000]
+                    },
+                    "refresh_type": {
+                        "type": "string",
+                        "description": "The type of refresh that occurred",
+                        "enum": ["token_adoption", "token_refresh"]
                     }
                 },
                 "error": {

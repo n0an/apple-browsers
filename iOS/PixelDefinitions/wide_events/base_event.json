@@ -20,6 +20,19 @@
             "type": "string",
             "description": "The form factor of the device",
             "enum": ["phone", "tablet"]
+        },
+        "internal_user": {
+            "type": "boolean",
+            "description": "Whether the event was sent by an internal user",
+            "default": false
+        },
+        "data": {
+            "type": "object",
+            "description": "Additional data about the application",
+            "properties": {
+                "iterations": "integer",
+                "last_iteration": "integer"
+            }
         }
     },
     "global": {
