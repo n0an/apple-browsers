@@ -30,6 +30,13 @@ final class BrowserToolbarView: UIView {
     private static let barOuterInsets = UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 24)
     private static let verticalContentPadding: CGFloat = 0 // 2
     private static let omnibarToButtonsSpacing: CGFloat = 2
+    private static let expandedContentToOmnibarSpacing: CGFloat = 8
+    private static let expandedButtonsBottomPadding: CGFloat = 10
+    private static let expandedContentTopPadding: CGFloat = 8
+    private static let expandedContentBottomPadding: CGFloat = 4
+    private static let expandAnimationDuration: TimeInterval = 0.36
+    private static let collapseAnimationDuration: TimeInterval = 0.24
+    private static let contentFadeDuration: TimeInterval = 0.18
 
     private let materialBackgroundView: UIVisualEffectView = {
         if #available(iOS 26.0, *) {
@@ -71,13 +78,27 @@ final class BrowserToolbarView: UIView {
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
+
+    private let expandedContentContainer: UIView = {
+        let view = UIView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+    }()
     
     private lazy var omnibarHeightConstraint = omnibarContainer.heightAnchor.constraint(equalToConstant: 0)
     private lazy var buttonsHeightConstraint = materialBackgroundView.heightAnchor.constraint(equalToConstant: Self.buttonsHeight)
+    private lazy var expandedContentHeightConstraint = expandedContentContainer.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var materialBackgroundTopConstraint = materialBackgroundView.topAnchor.constraint(equalTo: topAnchor, constant: Self.barOuterInsets.top)
+    private lazy var contentStackBottomConstraint = contentStack.bottomAnchor.constraint(equalTo: materialBackgroundView.contentView.bottomAnchor, constant: -Self.verticalContentPadding)
     private weak var hostedOmnibarView: UIView?
+    private weak var hostedExpandedContentView: UIView?
     
     private var hasEmbeddedOmnibar: Bool {
         omnibarHeightConstraint.constant > 0
+    }
+
+    private var hasExpandedContent: Bool {
+        expandedContentHeightConstraint.constant > 0
     }
 
     static func totalHeight(withOmnibarHeight omnibarHeight: CGFloat) -> CGFloat {
@@ -93,10 +114,12 @@ final class BrowserToolbarView: UIView {
 
         addSubview(materialBackgroundView)
         materialBackgroundView.contentView.addSubview(contentStack)
+        contentStack.addArrangedSubview(expandedContentContainer)
         contentStack.addArrangedSubview(omnibarContainer)
         contentStack.addArrangedSubview(buttonStack)
 
         materialBackgroundView.clipsToBounds = false
+        expandedContentContainer.isHidden = true
 
         materialBackgroundView.contentView.layer.cornerCurve = .continuous
 
@@ -109,13 +132,14 @@ final class BrowserToolbarView: UIView {
         NSLayoutConstraint.activate([
             materialBackgroundView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.barOuterInsets.left),
             materialBackgroundView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.barOuterInsets.right),
-            materialBackgroundView.topAnchor.constraint(equalTo: topAnchor, constant: Self.barOuterInsets.top),
+            materialBackgroundTopConstraint,
             materialBackgroundView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.barOuterInsets.bottom),
             buttonsHeightConstraint,
             contentStack.leadingAnchor.constraint(equalTo: materialBackgroundView.contentView.leadingAnchor, constant: Self.horizontalEdgePadding),
             contentStack.trailingAnchor.constraint(equalTo: materialBackgroundView.contentView.trailingAnchor, constant: -Self.horizontalEdgePadding),
             contentStack.topAnchor.constraint(equalTo: materialBackgroundView.contentView.topAnchor, constant: Self.verticalContentPadding),
-            contentStack.bottomAnchor.constraint(equalTo: materialBackgroundView.contentView.bottomAnchor, constant: -Self.verticalContentPadding),
+            contentStackBottomConstraint,
+            expandedContentHeightConstraint,
             omnibarHeightConstraint,
         ])
         
@@ -164,6 +188,77 @@ final class BrowserToolbarView: UIView {
         
         updateCornerStyle()
     }
+
+    func setExpandedContentView(_ view: UIView?, height: CGFloat, animated: Bool) {
+        guard let view else {
+            let existingExpandedView = hostedExpandedContentView
+            let collapseLayout = {
+                self.expandedContentHeightConstraint.constant = 0
+                self.contentStack.setCustomSpacing(0, after: self.expandedContentContainer)
+                self.contentStackBottomConstraint.constant = -Self.verticalContentPadding
+                self.materialBackgroundTopConstraint.constant = Self.barOuterInsets.top
+                self.layoutIfNeeded()
+            }
+            if animated {
+                UIView.animate(withDuration: Self.contentFadeDuration, delay: 0, options: [.curveEaseInOut], animations: {
+                    existingExpandedView?.alpha = 0
+                    existingExpandedView?.transform = CGAffineTransform(translationX: 0, y: 8)
+                }, completion: { _ in
+                    UIView.animate(withDuration: Self.collapseAnimationDuration, delay: 0, options: [.curveEaseInOut], animations: collapseLayout, completion: { _ in
+                        existingExpandedView?.removeFromSuperview()
+                        self.hostedExpandedContentView = nil
+                        self.expandedContentContainer.isHidden = true
+                    })
+                })
+            } else {
+                collapseLayout()
+                existingExpandedView?.removeFromSuperview()
+                hostedExpandedContentView = nil
+                expandedContentContainer.isHidden = true
+            }
+            updateCornerStyle()
+            return
+        }
+
+        hostedExpandedContentView?.removeFromSuperview()
+        hostedExpandedContentView = nil
+
+        let expandedContainerHeight = height + Self.expandedContentTopPadding + Self.expandedContentBottomPadding
+        expandedContentHeightConstraint.constant = expandedContainerHeight
+        expandedContentContainer.isHidden = false
+        contentStack.setCustomSpacing(Self.expandedContentToOmnibarSpacing, after: expandedContentContainer)
+        contentStackBottomConstraint.constant = -(Self.verticalContentPadding + Self.expandedButtonsBottomPadding)
+        materialBackgroundTopConstraint.constant = Self.barOuterInsets.top - expandedContainerHeight - Self.expandedContentToOmnibarSpacing
+
+        view.translatesAutoresizingMaskIntoConstraints = false
+        expandedContentContainer.addSubview(view)
+        hostedExpandedContentView = view
+
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: expandedContentContainer.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: expandedContentContainer.trailingAnchor),
+            view.topAnchor.constraint(equalTo: expandedContentContainer.topAnchor, constant: Self.expandedContentTopPadding),
+            view.bottomAnchor.constraint(equalTo: expandedContentContainer.bottomAnchor, constant: -Self.expandedContentBottomPadding)
+        ])
+
+        let expandLayout = { self.layoutIfNeeded() }
+        if animated {
+            view.alpha = 0
+            view.transform = CGAffineTransform(translationX: 0, y: 6)
+            UIView.animate(withDuration: Self.expandAnimationDuration, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0.2, options: [.curveEaseInOut], animations: {
+                expandLayout()
+            }, completion: { _ in
+                UIView.animate(withDuration: Self.contentFadeDuration, delay: 0, options: [.curveEaseOut], animations: {
+                    view.alpha = 1
+                    view.transform = .identity
+                })
+            })
+        } else {
+            expandLayout()
+        }
+
+        updateCornerStyle()
+    }
     
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -172,17 +267,34 @@ final class BrowserToolbarView: UIView {
 
     private func updateCornerStyle() {
         if #available(iOS 26, *) {
-            materialBackgroundView.cornerConfiguration = hasEmbeddedOmnibar
+            materialBackgroundView.cornerConfiguration = hasEmbeddedOmnibar || hasExpandedContent
             ? .corners(radius: UICornerRadius.containerConcentric(minimum: Self.cornerRadius))
                 : .capsule()
         } else {
-            materialBackgroundView.contentView.layer.cornerRadius = hasEmbeddedOmnibar
+            materialBackgroundView.contentView.layer.cornerRadius = hasEmbeddedOmnibar || hasExpandedContent
                 ? Self.cornerRadius
                 : materialBackgroundView.contentView.bounds.height / 2
         }
     }
 
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if super.point(inside: point, with: event) {
+            return true
+        }
+
+        guard hasExpandedContent else { return false }
+        let expandedBounds = bounds.insetBy(dx: 0, dy: -expandedContentHeightConstraint.constant)
+        return expandedBounds.contains(point)
+    }
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if hasExpandedContent, let expandedContentView = hostedExpandedContentView {
+            let location = convert(point, to: expandedContentView)
+            if let hit = expandedContentView.hitTest(location, with: event) {
+                return hit
+            }
+        }
+
         for subview in buttonStack.arrangedSubviews {
             let location = convert(point, to: subview)
             if let hit = subview.hitTest(location, with: event) {
