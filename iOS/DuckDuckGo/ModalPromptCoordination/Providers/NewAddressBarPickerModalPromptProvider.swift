@@ -45,7 +45,7 @@ final class NewAddressBarPickerModalPromptProvider: ModalPromptProvider {
             return nil
         }
 
-        let pickerViewController = NewAddressBarPickerViewController(aiChatSettings: aiChatSettings)
+        let pickerViewController = NewAddressBarPickerViewController(aiChatSettings: aiChatSettings, displaysRefreshedUX: validator.shouldDisplayRefreshedUX())
 
         // Configure presentation properties on the view controller
         if #available(iOS 26.0, *), isIPad {

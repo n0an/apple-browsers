@@ -27,6 +27,7 @@ import RemoteMessaging
 
 protocol NewAddressBarPickerDisplayValidating {
     func shouldDisplayNewAddressBarPicker() -> Bool
+    func shouldDisplayRefreshedUX() -> Bool
 }
 
 struct NewAddressBarPickerDisplayValidator: NewAddressBarPickerDisplayValidating {
@@ -56,6 +57,11 @@ struct NewAddressBarPickerDisplayValidator: NewAddressBarPickerDisplayValidating
         self.appSettings = appSettings
         self.pickerStorage = pickerStorage
         self.searchExperienceOnboardingProvider = searchExperienceOnboardingProvider
+    }
+
+    // Wire to a feature flag here when V2 rollout is gated.
+    func shouldDisplayRefreshedUX() -> Bool {
+        true
     }
     
     // MARK: - Public Interface

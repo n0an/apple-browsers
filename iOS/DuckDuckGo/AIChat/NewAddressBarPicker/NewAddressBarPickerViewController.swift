@@ -25,19 +25,20 @@ import Core
 final class NewAddressBarPickerViewController: UIViewController {
     
     private let aiChatSettings: AIChatSettingsProvider
-    
-    init(aiChatSettings: AIChatSettingsProvider) {
+    private let displayRefreshedUX: Bool
+
+    init(aiChatSettings: AIChatSettingsProvider, displaysRefreshedUX: Bool) {
         self.aiChatSettings = aiChatSettings
+        self.displayRefreshedUX = displaysRefreshedUX
         super.init(nibName: nil, bundle: nil)
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
-    private var contentView: NewAddressBarPickerContentView!
-    private var hostingController: UIHostingController<NewAddressBarPickerContentView>!
-    
+
+    private var hostingController: UIHostingController<AnyView>!
+
     override func viewDidLoad() {
         super.viewDidLoad()
         
@@ -46,13 +47,9 @@ final class NewAddressBarPickerViewController: UIViewController {
     }
     
     private func setupContentView() {
-        contentView = NewAddressBarPickerContentView(
-            aiChatSettings: aiChatSettings
-        ) { [weak self] in
-            self?.dismiss(animated: true)
-        }
-        
-        hostingController = UIHostingController(rootView: contentView)
+        let rootView: AnyView = buildContentView()
+
+        hostingController = UIHostingController(rootView: rootView)
         hostingController.view.backgroundColor = .clear
         
         addChild(hostingController)
@@ -68,7 +65,23 @@ final class NewAddressBarPickerViewController: UIViewController {
         
         hostingController.didMove(toParent: self)
     }
-    
+
+    private func buildContentView() -> AnyView {
+        if displayRefreshedUX {
+            let viewModel = NewAddressBarPickerV2ViewModel(aiChatSettings: aiChatSettings) { [weak self] in
+                self?.dismiss(animated: true)
+            }
+
+            return AnyView(NewAddressBarPickerV2ContentView(viewModel: viewModel))
+        }
+
+        let rootView = NewAddressBarPickerContentView(aiChatSettings: aiChatSettings) { [weak self] in
+            self?.dismiss(animated: true)
+        }
+
+        return AnyView(rootView)
+    }
+
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         switch UIDevice.current.userInterfaceIdiom {
         case .phone:

@@ -81,7 +81,8 @@ extension DebugScreensViewModel {
 
                 controller.presentShareSheet(withItems: [DiagnosticReportDataSource(delegate: Delegate(), tabManager: d.tabManager, fireproofing: d.fireproofing)], fromView: controller.view)
             }),
-            .action(title: "Show New AddressBar Modal", showNewAddressBarModal),
+            .action(title: "Show New AddressBar Modal (Refresh)", showNewAddressBarModalV2),
+            .action(title: "Show New AddressBar Modal (Original)", showNewAddressBarModalV1),
             .action(title: "Reset New Address Bar Picker Data", resetNewAddressBarPickerData),
             .action(title: "Reset Fire Mode Promotion", { _ in
                 FireModePromotionsCoordinator.resetState()
@@ -289,10 +290,18 @@ extension DebugScreensViewModel {
         ].compactMap { $0 }
     }
     
-    private func showNewAddressBarModal(_ dependencies: DebugScreen.Dependencies) {
+    private func showNewAddressBarModalV1(_ dependencies: DebugScreen.Dependencies) {
+        showNewAddressBarModal(dependencies, displaysRefreshedUX: false)
+    }
+
+    private func showNewAddressBarModalV2(_ dependencies: DebugScreen.Dependencies) {
+        showNewAddressBarModal(dependencies, displaysRefreshedUX: true)
+    }
+
+    private func showNewAddressBarModal(_ dependencies: DebugScreen.Dependencies, displaysRefreshedUX: Bool) {
         guard let controller = UIApplication.shared.firstKeyWindow?.rootViewController?.presentedViewController else { return }
 
-        let pickerViewController = NewAddressBarPickerViewController(aiChatSettings: AIChatSettings())
+        let pickerViewController = NewAddressBarPickerViewController(aiChatSettings: AIChatSettings(), displaysRefreshedUX: displaysRefreshedUX)
         pickerViewController.modalPresentationStyle = .pageSheet
         pickerViewController.modalTransitionStyle = .coverVertical
         pickerViewController.isModalInPresentation = true
