@@ -2599,6 +2599,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Footer text inside the V2 new address bar picker card */
+"new.address.bar.picker.v2.footer" = "AI features are private and optional.\nYou can make changes in Settings > AI Features.";
+
+/* Headline inside the V2 new address bar picker card */
+"new.address.bar.picker.v2.headline" = "Want easy access to private\nAI chat in the address bar?";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 
