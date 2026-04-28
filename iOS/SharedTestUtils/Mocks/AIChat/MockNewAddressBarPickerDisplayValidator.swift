@@ -22,14 +22,20 @@ import Foundation
 
 final class MockNewAddressBarPickerDisplayValidator: NewAddressBarPickerDisplayValidating {
     private let shouldDisplayPicker: Bool
+    private let displaysRefreshedUX: Bool
     var didCallShouldDisplayNewAddressBarPicker = false
 
-    init(shouldDisplayPicker: Bool) {
+    init(shouldDisplayPicker: Bool, shouldDisplayRefreshedUX: Bool = true) {
         self.shouldDisplayPicker = shouldDisplayPicker
+        self.displaysRefreshedUX = shouldDisplayRefreshedUX
     }
 
     func shouldDisplayNewAddressBarPicker() -> Bool {
         didCallShouldDisplayNewAddressBarPicker = true
         return shouldDisplayPicker
+    }
+
+    func shouldDisplayRefreshedUX() -> Bool {
+        displaysRefreshedUX
     }
 }
