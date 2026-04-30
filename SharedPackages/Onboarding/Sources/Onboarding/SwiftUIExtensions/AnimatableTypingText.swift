@@ -177,7 +177,16 @@ final class AnimatableTypingTextModel: ObservableObject {
         // Change the color to standard for the visible range
         let visibleText = transparentText.applyingColor(visibleTextColor, to: visibleRange)
 
-        return visibleText
+        // Hide inline image attachments past the typing cursor.
+        //
+        // The color trick above only affects glyph drawing, so `NSTextAttachment`
+        // images would otherwise render fully opaque before their character is
+        // "typed". Replace each attachment past `visibleLength` with an empty
+        // attachment that preserves the original `bounds`. The downstream
+        // `Text(attributedStringWithAttachments:)` renderer turns an attachment
+        // with no image into a transparent placeholder of the same size, so the
+        // layout is unchanged but the image is invisible until revealed.
+        return visibleText.hidingImageAttachments(after: visibleLength)
     }
 }
 
@@ -193,6 +202,32 @@ extension NSAttributedString {
         }
 
         return mutableAttributedString
+    }
+
+    /// Returns a copy where every `NSTextAttachment` run starting at or after `index`
+    /// is replaced with an empty attachment that keeps the original `bounds`.
+    ///
+    /// The replacement attachment has no image, so renderers that fall back to a
+    /// transparent placeholder (see `Text(attributedStringWithAttachments:)` in
+    /// `UIComponents.InlineImageText`) will reserve the same inline space without
+    /// drawing the original image. This is used by `AnimatableTypingTextModel` to
+    /// hide inline images that have not been "typed" yet.
+    func hidingImageAttachments(after index: Int) -> NSAttributedString {
+        guard index < length else { return self }
+        let mutable = NSMutableAttributedString(attributedString: self)
+        let scanRange = NSRange(location: index, length: length - index)
+
+        var hiddenAttachments: [(NSRange, NSTextAttachment)] = []
+        mutable.enumerateAttribute(.attachment, in: scanRange, options: []) { value, range, _ in
+            guard let attachment = value as? NSTextAttachment else { return }
+            let placeholder = NSTextAttachment()
+            placeholder.bounds = attachment.bounds
+            hiddenAttachments.append((range, placeholder))
+        }
+        for (range, placeholder) in hiddenAttachments {
+            mutable.addAttribute(.attachment, value: placeholder, range: range)
+        }
+        return mutable
     }
 
 }
