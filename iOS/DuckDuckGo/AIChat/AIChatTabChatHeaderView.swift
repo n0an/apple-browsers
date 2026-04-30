@@ -176,6 +176,15 @@ final class AIChatTabChatHeaderView: UIView {
         paidTitleStack.isHidden = !isSubscriptionActive
     }
 
+    /// Locks or unlocks the header controls during the Duck.ai onboarding experiment path.
+    /// When locked, the settings, new-chat, and upgrade buttons are disabled until the fire step passes.
+    func setOnboardingLocked(_ locked: Bool) {
+        settingsButton.isEnabled = !locked
+        newChatButton.isEnabled = !locked
+        titleContainer.isUserInteractionEnabled = !locked
+        titleContainer.alpha = locked ? 0.5 : 1
+    }
+
     private func setupUI() {
         backgroundColor = UIColor(singleUseColor: .duckAIContextualSheetBackground)
         addSubview(settingsButton)
