@@ -24,6 +24,7 @@ import DesignResourcesKitIcons
 import DuckUI
 import AIChat
 import Core
+import Onboarding
 
 struct NewAddressBarPickerV2ContentView: View {
     @ObservedObject var viewModel: NewAddressBarPickerV2ViewModel
@@ -67,6 +68,7 @@ private struct Header: View {
 
 private struct PickerCard: View {
     @ObservedObject var viewModel: NewAddressBarPickerV2ViewModel
+    @Environment(\.onboardingTheme) private var onboardingTheme
 
     var body: some View {
         VStack(spacing: 20) {
@@ -88,11 +90,8 @@ private struct PickerCard: View {
                 viewModel.confirm()
             } label: {
                 Text(UserText.newAddressBarPickerConfirm)
-                    .daxButton()
-                    .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(onboardingTheme.primaryButtonStyle.style)
         }
         .padding(20)
         .background(
