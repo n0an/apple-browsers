@@ -19,11 +19,12 @@
 enum BuildFlags {
 
     static var isProductionBuild: Bool {
-        let buildType = StandardApplicationBuildType()
-        if buildType.isDebugBuild || buildType.isReviewBuild || buildType.isAlphaBuild {
-            return false
-        } else {
-            return true
-        }
+        return true
+//        let buildType = StandardApplicationBuildType()
+//        if buildType.isDebugBuild || buildType.isReviewBuild || buildType.isAlphaBuild {
+//            return false
+//        } else {
+//            return true
+//        }
     }
 }
