@@ -25,12 +25,17 @@ extension OnboardingRebranding.OnboardingView {
 
     struct AppIconPickerContent: View {
         @Environment(\.onboardingTheme) private var onboardingTheme
-        
+
+        private let content: OnboardingAppIconColorContent
         private var showContent: Binding<Bool>
         private let action: () -> Void
 
-        init(showContent: Binding<Bool> = .constant(false),
-             action: @escaping () -> Void) {
+        init(
+            content: OnboardingAppIconColorContent,
+            showContent: Binding<Bool> = .constant(false),
+            action: @escaping () -> Void
+        ) {
+            self.content = content
             self.showContent = showContent
             self.action = action
         }
@@ -44,7 +49,7 @@ extension OnboardingRebranding.OnboardingView {
                     actionsSpacing: onboardingTheme.linearOnboardingMetrics.actionsSpacing
                 ),
                 message: AnyView(
-                    Text(UserText.Onboarding.AppIconSelection.message)
+                    Text(content.message)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .font(onboardingTheme.typography.body)
                         .multilineTextAlignment(.center)
@@ -53,14 +58,14 @@ extension OnboardingRebranding.OnboardingView {
                     RebrandedOnboardingView.AppIconPicker()
                 ),
                 title: {
-                    Text(UserText.Onboarding.AppIconSelection.title)
+                    Text(content.title)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .font(onboardingTheme.typography.title)
                         .multilineTextAlignment(.center)
                 },
                 actions: {
                     Button(action: action) {
-                        Text(UserText.Onboarding.AppIconSelection.cta)
+                        Text(content.primaryCTA)
                     }
                     .buttonStyle(onboardingTheme.primaryButtonStyle.style)
                 }
