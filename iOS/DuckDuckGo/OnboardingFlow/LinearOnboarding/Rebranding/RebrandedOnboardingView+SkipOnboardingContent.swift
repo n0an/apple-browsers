@@ -28,13 +28,16 @@ extension OnboardingRebranding.OnboardingView {
 
         @Environment(\.onboardingTheme) private var onboardingTheme
 
+        private let content: OnboardingIntroStepContent.SkipFlowStepContent
         private let startBrowsingAction: () -> Void
         private let resumeOnboardingAction: () -> Void
 
         init(
+            content: OnboardingIntroStepContent.SkipFlowStepContent,
             startBrowsingAction: @escaping () -> Void,
             resumeOnboardingAction: @escaping () -> Void
         ) {
+            self.content = content
             self.startBrowsingAction = startBrowsingAction
             self.resumeOnboardingAction = resumeOnboardingAction
         }
@@ -48,13 +51,13 @@ extension OnboardingRebranding.OnboardingView {
                     actionsSpacing: onboardingTheme.linearOnboardingMetrics.actionsSpacing
                 ),
                 message: AnyView(
-                    Text(Self.styledMessage())
+                    Text(styledMessage())
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .multilineTextAlignment(.center)
                         .font(onboardingTheme.typography.body)
                 ),
                 title: {
-                    Text(UserText.Onboarding.Skip.title)
+                    Text(content.title)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .multilineTextAlignment(.center)
                         .font(onboardingTheme.typography.title)
@@ -62,12 +65,12 @@ extension OnboardingRebranding.OnboardingView {
                 actions: {
                     VStack(spacing: onboardingTheme.linearOnboardingMetrics.buttonSpacing) {
                         Button(action: startBrowsingAction) {
-                            Text(UserText.Onboarding.Skip.confirmSkipOnboardingCTA)
+                            Text(content.primaryCTA)
                         }
                         .buttonStyle(onboardingTheme.primaryButtonStyle.style)
 
                         Button(action: resumeOnboardingAction) {
-                            Text(UserText.Onboarding.Skip.resumeOnboardingCTA)
+                            Text(content.secondaryCTA)
                         }
                         .buttonStyle(onboardingTheme.secondaryButtonStyle.style)
                     }
@@ -75,12 +78,12 @@ extension OnboardingRebranding.OnboardingView {
             )
         }
 
-        /// Builds the message with bold applied to "Fire Button" via SwiftUI's
-        /// attribute system so the theme's body font applies uniformly.
-        private static func styledMessage() -> AttributedString {
-            var attributed = AttributedString(UserText.Onboarding.Skip.message)
-            if let range = attributed.range(of: fireButtonCopy) {
-                attributed[range].inlinePresentationIntent = .stronglyEmphasized // Bold
+        /// Bolds "Fire Button" in the message when present so the theme's body
+        /// font applies uniformly. No-op for messages without the substring.
+        private func styledMessage() -> AttributedString {
+            var attributed = AttributedString(content.message)
+            if let range = attributed.range(of: Self.fireButtonCopy) {
+                attributed[range].inlinePresentationIntent = .stronglyEmphasized
             }
             return attributed
         }

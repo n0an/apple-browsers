@@ -26,8 +26,7 @@ extension OnboardingRebranding.OnboardingView {
     struct RestorePromptDialogContent: View {
         @Environment(\.onboardingTheme) private var onboardingTheme
 
-        private typealias Copy = UserText.Onboarding.RestorePrompt
-
+        private let content: OnboardingIntroStepContent.RestorePromptStepContent
         private let skipOnboardingView: AnyView?
         private let restoreAction: () -> Void
         private let skipAction: () -> Void
@@ -36,11 +35,13 @@ extension OnboardingRebranding.OnboardingView {
         @Binding var showContent: Bool
 
         init(
+            content: OnboardingIntroStepContent.RestorePromptStepContent,
             skipOnboardingView: AnyView?,
             showContent: Binding<Bool>,
             restoreAction: @escaping () -> Void,
             skipAction: @escaping () -> Void
         ) {
+            self.content = content
             self.skipOnboardingView = skipOnboardingView
             self._showContent = showContent
             self.restoreAction = restoreAction
@@ -65,13 +66,13 @@ extension OnboardingRebranding.OnboardingView {
                 ),
                 message:
                     AnyView(
-                        Text(Copy.body)
+                        Text(content.message)
                             .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                             .font(onboardingTheme.typography.body)
                             .multilineTextAlignment(.center)
                 ),
                 title: {
-                    Text(Copy.title)
+                    Text(content.title)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .font(onboardingTheme.typography.title)
                         .multilineTextAlignment(.center)
@@ -79,13 +80,13 @@ extension OnboardingRebranding.OnboardingView {
                 actions: {
                     VStack(spacing: onboardingTheme.linearOnboardingMetrics.buttonSpacing) {
                         Button(action: restoreAction) {
-                            Text(Copy.restoreCTA)
+                            Text(content.primaryCTA)
                         }
                         .buttonStyle(onboardingTheme.primaryButtonStyle.style)
 
                         if skipOnboardingView != nil {
                             Button(action: showSkipOnboardingDialog) {
-                                Text(Copy.skipCTA)
+                                Text(content.secondaryCTA)
                             }
                             .buttonStyle(onboardingTheme.secondaryButtonStyle.style)
                         }

@@ -160,8 +160,7 @@ extension OnboardingRebranding.OnboardingView {
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.onboardingTheme) private var onboardingTheme
 
-        let title: String
-        let shouldShowDuckAIAnimation: Bool
+        let content: OnboardingLandingContent
         let animationNamespace: Namespace.ID
         var onAnimationComplete: () -> Void
 
@@ -210,7 +209,7 @@ extension OnboardingRebranding.OnboardingView {
                     .opacity(logo.opacity)
 
                 // Text
-                Text(title)
+                Text(content.title)
                     .font(onboardingTheme.typography.largeTitle)
                     .foregroundStyle(onboardingTheme.colorPalette.textPrimary)
                     .multilineTextAlignment(.center)
