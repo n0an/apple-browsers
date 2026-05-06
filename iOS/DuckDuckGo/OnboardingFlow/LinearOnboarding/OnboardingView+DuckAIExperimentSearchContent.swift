@@ -82,6 +82,7 @@ extension OnboardingView {
 
         // MARK: Dependencies
         @Environment(\.onboardingTheme) private var onboardingTheme
+        private let content: OnboardingDuckAIQueryExperimentContent
         private let onModeConfirmed: (DuckAIQueryExperimentMode) -> Void
         private let openAIChatAction: (String?, Bool) -> Void
         private let openSearchAction: (String) -> Void
@@ -119,6 +120,11 @@ extension OnboardingView {
         ]
 
         init(
+            content: OnboardingDuckAIQueryExperimentContent = .init(
+                title: UserText.Onboarding.DuckAIQueryExperiment.title,
+                searchPlaceholder: UserText.Onboarding.DuckAIQueryExperiment.searchPlaceholder,
+                aiPlaceholder: UserText.Onboarding.DuckAIQueryExperiment.aiPlaceholder
+            ),
             defaultMode: DuckAIQueryExperimentMode,
             visualStyle: VisualStyle = .legacy,
             animateTitle: Binding<Bool> = .constant(false),
@@ -128,6 +134,7 @@ extension OnboardingView {
             measureQuerySubmissionAction: @escaping (DuckAIQueryExperimentMode, DuckAIQueryExperimentPromptSource) -> Void,
             startExitTransitionAction: @escaping () -> Void
         ) {
+            self.content = content
             self.onModeConfirmed = onModeConfirmed
             self.openAIChatAction = openAIChatAction
             self.openSearchAction = openSearchAction
@@ -152,10 +159,10 @@ extension OnboardingView {
                 // Header text inside the onboarding bubble.
                 Group {
                     if visualStyle == .rebranded {
-                        Text(UserText.Onboarding.DuckAIQueryExperiment.title)
+                        Text(content.title)
                     } else {
                         AnimatableTypingText(
-                            UserText.Onboarding.DuckAIQueryExperiment.title,
+                            content.title,
                             startAnimating: animateTitle,
                             onTypingFinished: handleTitleAnimationFinished
                         )
@@ -307,8 +314,8 @@ extension OnboardingView {
                 OnboardingQueryField(
                     text: $query,
                     placeholder: selectedMode == .duckAI
-                    ? UserText.Onboarding.DuckAIQueryExperiment.aiPlaceholder
-                    : UserText.Onboarding.DuckAIQueryExperiment.searchPlaceholder,
+                    ? content.aiPlaceholder
+                    : content.searchPlaceholder,
                     isFocused: $isInputFocused,
                     isSingleLine: selectedMode != .duckAI,
                     onSubmit: handlePrimaryAction
