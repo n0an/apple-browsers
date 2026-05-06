@@ -26,24 +26,30 @@ extension OnboardingRebranding.OnboardingView {
     struct AddressBarPositionContent: View {
         @Environment(\.onboardingTheme) private var onboardingTheme
 
+        private let content: OnboardingAddressBarPositionContent
         private let action: () -> Void
 
-        init(action: @escaping () -> Void) {
+        init(content: OnboardingAddressBarPositionContent, action: @escaping () -> Void) {
+            self.content = content
             self.action = action
         }
 
         var body: some View {
             VStack(spacing: onboardingTheme.linearOnboardingMetrics.contentInnerSpacing) {
-                Text(UserText.Onboarding.AddressBarPosition.title)
+                Text(content.title)
                     .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                     .font(onboardingTheme.typography.title)
                     .multilineTextAlignment(.center)
 
                 VStack(spacing: onboardingTheme.linearOnboardingMetrics.contentInnerSpacing) {
-                    RebrandedOnboardingView.OnboardingAddressBarPositionPicker()
+                    RebrandedOnboardingView.OnboardingAddressBarPositionPicker(
+                        topOption: content.topOption,
+                        bottomOption: content.bottomOption,
+                        defaultIndicator: content.defaultIndicator
+                    )
 
                     Button(action: action) {
-                        Text(verbatim: UserText.Onboarding.AddressBarPosition.cta)
+                        Text(verbatim: content.primaryCTA)
                     }
                     .buttonStyle(onboardingTheme.primaryButtonStyle.style)
                 }
