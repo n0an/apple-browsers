@@ -33,14 +33,17 @@ extension OnboardingRebranding.OnboardingView {
 
         @State private var showAddToDockTutorial = false
         @Binding var showContent: Bool
+        private let content: OnboardingAddToDockContent
         private let showTutorialAction: () -> Void
         private let dismissAction: (_ fromAddToDock: Bool) -> Void
 
         init(
+            content: OnboardingAddToDockContent,
             showContent: Binding<Bool>,
             showTutorialAction: @escaping () -> Void,
             dismissAction: @escaping (_ fromAddToDock: Bool) -> Void
         ) {
+            self.content = content
             self._showContent = showContent
             self.showTutorialAction = showTutorialAction
             self.dismissAction = dismissAction
@@ -48,7 +51,7 @@ extension OnboardingRebranding.OnboardingView {
 
         var body: some View {
             if showAddToDockTutorial {
-                RebrandedOnboardingView.AddToDockTutorialContent(cta: UserText.AddToDockOnboarding.Buttons.gotIt) {
+                RebrandedOnboardingView.AddToDockTutorialContent(content: content.tutorialStepContent) {
                     dismissAction(true)
                 }
             } else {
@@ -65,7 +68,7 @@ extension OnboardingRebranding.OnboardingView {
                     actionsSpacing: onboardingTheme.linearOnboardingMetrics.actionsSpacing
                 ),
                 message: AnyView(
-                    Text(UserText.AddToDockOnboarding.Promo.introMessage)
+                    Text(content.message)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .font(onboardingTheme.typography.body)
                         .multilineTextAlignment(.center)
@@ -74,7 +77,7 @@ extension OnboardingRebranding.OnboardingView {
                     addToDockPromoView
                 ),
                 title: {
-                    Text(UserText.AddToDockOnboarding.Promo.title)
+                    Text(content.title)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .font(onboardingTheme.typography.title)
                         .multilineTextAlignment(.center)
@@ -82,12 +85,12 @@ extension OnboardingRebranding.OnboardingView {
                 actions: {
                     VStack(spacing: onboardingTheme.linearOnboardingMetrics.buttonSpacing) {
                         Button(action: showTutorial) {
-                            Text(UserText.AddToDockOnboarding.Buttons.tutorial)
+                            Text(content.primaryCTA)
                         }
                         .buttonStyle(onboardingTheme.primaryButtonStyle.style)
 
                         Button(action: { dismissAction(false) }) {
-                            Text(UserText.AddToDockOnboarding.Buttons.skip)
+                            Text(content.secondaryCTA)
                         }
                         .buttonStyle(onboardingTheme.secondaryButtonStyle.style)
                     }
@@ -142,17 +145,14 @@ extension OnboardingRebranding.OnboardingView {
     }
 
     struct AddToDockTutorialContent: View {
-        let title = UserText.AddToDockOnboarding.Tutorial.title
-        let message = UserText.AddToDockOnboarding.Tutorial.message
-
-        let cta: String
+        let content: OnboardingAddToDockContent.TutorialStepContent
         let dismissAction: () -> Void
 
         var body: some View {
             RebrandedOnboardingView.AddToDockTutorialView(
-                title: title,
-                message: message,
-                cta: cta,
+                title: content.title,
+                message: content.message,
+                cta: content.primaryCTA,
                 action: dismissAction
             )
         }

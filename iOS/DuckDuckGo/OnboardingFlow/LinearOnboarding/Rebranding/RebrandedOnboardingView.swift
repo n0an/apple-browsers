@@ -391,8 +391,8 @@ extension OnboardingRebranding {
                 introView(content: content, dialogType: dialogType)
             case .browsersComparisonDialog:
                 browsersComparisonView
-            case .addToDockPromoDialog:
-                addToDockPromoView
+            case let .addToDockPromoDialog(content):
+                addToDockPromoView(content: content)
             case .chooseAppIconDialog:
                 appIconPickerView
             case .chooseAddressBarPositionDialog:
@@ -465,8 +465,9 @@ extension OnboardingRebranding {
             }
         }
 
-        private var addToDockPromoView: some View {
+        private func addToDockPromoView(content: OnboardingAddToDockContent) -> some View {
             AddToDockPromoContent(
+                content: content,
                 showContent: $showBubbleContent,
                 showTutorialAction: {
                     // Don't use animateContentTransition here - the child handles it
