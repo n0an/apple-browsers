@@ -25,17 +25,19 @@ extension OnboardingRebranding.OnboardingView {
     struct SearchExperienceContent: View {
         @Environment(\.onboardingTheme) private var onboardingTheme
 
+        private let content: OnboardingSearchExperienceContent
         private let action: () -> Void
 
         @StateObject private var viewModel = OnboardingSearchExperiencePickerViewModel()
 
-        init(action: @escaping () -> Void) {
+        init(content: OnboardingSearchExperienceContent, action: @escaping () -> Void) {
+            self.content = content
             self.action = action
         }
 
         var body: some View {
             VStack(spacing: onboardingTheme.linearOnboardingMetrics.contentOuterSpacing) {
-                Text(UserText.Onboarding.SearchExperience.title)
+                Text(content.title)
                     .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                     .font(onboardingTheme.typography.title)
                     .multilineTextAlignment(.center)
@@ -43,7 +45,7 @@ extension OnboardingRebranding.OnboardingView {
                 VStack(spacing: onboardingTheme.linearOnboardingMetrics.contentInnerSpacing) {
                     RebrandedOnboardingView.OnboardingSearchExperiencePicker(viewModel: viewModel)
 
-                    Text(AttributedString(UserText.Onboarding.SearchExperience.footerAttributed()))
+                    Text(content.footer)
                         .foregroundColor(onboardingTheme.colorPalette.textSecondary)
                         .font(onboardingTheme.typography.small)
                         .fixedSize(horizontal: false, vertical: true)
@@ -52,7 +54,7 @@ extension OnboardingRebranding.OnboardingView {
                         viewModel.confirmChoice()
                         action()
                     }) {
-                        Text(UserText.Onboarding.SearchExperience.cta)
+                        Text(content.primaryCTA)
                     }
                     .buttonStyle(onboardingTheme.primaryButtonStyle.style)
                 }
