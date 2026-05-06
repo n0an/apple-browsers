@@ -74,7 +74,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         var isAnimating = true
     }
 
-    @Published private(set) var state: OnboardingView.ViewState = .landing {
+    @Published private(set) var state: OnboardingView.ViewState {
         didSet {
             measureScreenImpression()
         }
@@ -109,6 +109,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let featureFlagger: FeatureFlagger
     private let restorePromptHandler: OnboardingRestorePromptHandling
     private let tutorialSettings: TutorialSettings
+    private let contentProvider: OnboardingIntroContentProviding
     private let duckAIOnboardingResumeStepStore: any KeyedStoring<DuckAIOnboardingStoringKeys>
 
     convenience init(pixelReporter: LinearOnboardingPixelReporting,
@@ -120,6 +121,8 @@ final class OnboardingIntroViewModel: ObservableObject {
         let defaultBrowserInfoStore = DefaultBrowserInfoStore()
         let defaultBrowserEventMapper = DefaultBrowserPromptManagerDebugPixelHandler()
         let onboardingSearchExperienceProvider = OnboardingSearchExperience()
+        let featureFlagger = AppDependencyProvider.shared.featureFlagger
+        let tutorialSettings = DefaultTutorialSettings()
         self.init(
             defaultBrowserManager: DefaultBrowserManager(defaultBrowserInfoStore: defaultBrowserInfoStore,
                                                          defaultBrowserEventMapper: defaultBrowserEventMapper, defaultBrowserChecker: SystemCheckDefaultBrowserService(application: UIApplication.shared)),
@@ -131,9 +134,13 @@ final class OnboardingIntroViewModel: ObservableObject {
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: { AppIconManager.shared.appIcon },
             addressBarPositionProvider: { AppUserDefaults().currentAddressBarPosition },
-            featureFlagger: AppDependencyProvider.shared.featureFlagger,
+            featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
-            tutorialSettings: DefaultTutorialSettings(),
+            tutorialSettings: tutorialSettings,
+            contentProvider: OnboardingIntroContentProvider(
+                flowType: onboardingManager.currentOnboardingFlow,
+                featureFlagger: featureFlagger
+            ),
             duckAIOnboardingResumeStepStore: duckAIOnboardingResumeStepStore
         )
     }
@@ -148,9 +155,10 @@ final class OnboardingIntroViewModel: ObservableObject {
         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider,
         appIconProvider: @escaping () -> AppIcon,
         addressBarPositionProvider: @escaping () -> AddressBarPosition,
-        featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+        featureFlagger: FeatureFlagger,
         restorePromptHandler: OnboardingRestorePromptHandling,
-        tutorialSettings: TutorialSettings = DefaultTutorialSettings(),
+        tutorialSettings: TutorialSettings,
+        contentProvider: OnboardingIntroContentProviding,
         duckAIOnboardingResumeStepStore: (any KeyedStoring<DuckAIOnboardingStoringKeys>)? = nil
     ) {
         self.defaultBrowserManager = defaultBrowserManager
@@ -164,9 +172,11 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.featureFlagger = featureFlagger
         self.restorePromptHandler = restorePromptHandler
         self.tutorialSettings = tutorialSettings
+        self.contentProvider = contentProvider
         self.duckAIOnboardingResumeStepStore = if let duckAIOnboardingResumeStepStore { duckAIOnboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps
+        state = .landing(contentProvider.landingContent)
         currentIntroStep = currentOnboardingStep
         restorePendingOnboardingStepIfNeeded()
     }
